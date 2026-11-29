@@ -897,6 +897,8 @@
 - 复制 QA39 测试档后复跑已首通的第六关，372 秒通关。首通记录仍为第六与第十关，文钱 600、玄品书 2 本保持一致。复制来源的进度文件哈希一致。
 - 五组专项全部通过，覆盖 `reward_save`、`challenge_rewards`、`result_freeze`、`continuous`、`death_prevention`。专项日志在 `.shots/runs/8f1726c592274429a21f6310d4d345c9/results/`。通关日志见 `.shots/runs/codex-skill-regression-d5704f0f-l6/`、`codex-skill-regression-d5704f0f-l10/` 与 `codex-qa39-old-replay-e73502b5/`。
 
+- 暂停前补跑 `save_file`、`save_corruption`、`save_shapes`、`save_warning` 和 `battle_navigation`，5/5 通过。覆盖存档文件写入、损坏恢复、字段兼容、存档告警及战斗导航。这组为隔离自动审计，桌面实操和真机证据按第四十七、四十八批继续收集。日志见 `.shots/runs/2ff5f2cc17bc4ee7bdfd5b78670cb9ba/results/`。
+
 ## 第四十批交付（2026-11-29）
 
 - 真实战斗入口录 L6/L10 × 单刃/12 刃 × 35s（青鸾＋滚地龙混放），单刃峰值刀 2、12 刃峰值 12，球形 200–216 帧、9 次施放
