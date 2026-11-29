@@ -154,6 +154,11 @@ var _dbg_draws := 0
 var _dbg_gods := 0
 var _dbg_wen_in := 0
 var _dbg_wen_out := 0
+var _act_log: Array = []
+var _act_counts := {}
+var _panel_open_at := {}
+var _panel_dwells: Array = []
+var _wall_t0 := 0
 var _l1_attr_shown := false
 var _l1_aug_shown := false
 var _l1_yuhu_shown := false
@@ -450,6 +455,7 @@ var _upper_hud: Control
 var _lower_hud: Control
 
 func _ready() -> void:
+	_wall_t0 = Time.get_ticks_msec()
 	GameState.ensure_loaded()
 	Aud.play_battle_music()
 	var _t_ready := Time.get_ticks_usec()
@@ -1391,6 +1397,7 @@ func _toggle_challenge() -> void:
 	_hide_trea()
 	_hide_god_pick()
 	_chal_layer.show()
+	_panel_open("chal")
 	_chal_btn.hot = true
 	_chal_btn.queue_redraw()
 	_refresh_chal_panel()
@@ -1398,6 +1405,7 @@ func _toggle_challenge() -> void:
 	Aud.sfx("ui_open", -8.0)
 
 func _close_challenge() -> void:
+	_panel_close("chal")
 	if _chal_layer == null or not _chal_layer.visible:
 		return
 	MenuUI.Motion.stop(_chal_holder)
@@ -1540,6 +1548,7 @@ func _chal_press(i: int, automatic := false) -> void:
 		return
 	_chal_cd[i] = _chal_base_cd(i)
 	_chal_count += 1
+	_act("chal", str(CHAL_NAMES[i]))
 	_qc("chal", 1)
 	# 挑战开打：战场上方一口落地冲击 + 鼓，给"应战"的分量
 	_spawn_pfx("impacts/ground-slam", Vector2(360, 235), 0.95, "shadow", 1.5)
@@ -2813,10 +2822,12 @@ func _show_draw(v: bool) -> void:
 		_close_challenge()
 		_draw_open = true
 		_draw_view.open()
+		_panel_open("draw")
 	else:
 		if _draw_view != null:
 			_draw_view.close()
 		_draw_open = false
+		_panel_close("draw")
 	_refresh_draw_tile()
 
 func _on_draw_pick(card: DrawCard) -> void:
@@ -2829,6 +2840,7 @@ func _on_draw_pick(card: DrawCard) -> void:
 		_toast("卡组已满（10 格）")
 		return
 	_dbg_draws += 1
+	_act("draw", id)
 	_draw_anim = true
 	var target: Vector2 = card.position
 	if not _slots.is_empty():
@@ -2849,6 +2861,7 @@ func _refresh_draw_btn() -> void:
 		_draw_refresh_btn.text = "刷新 · 免费 %d 次" % _draw_free if _draw_free > 0 else "刷新 · 5 灵晶"
 
 func _on_refresh() -> void:
+	_act("refresh_draw")
 	if _run_over or _draw_anim or not _draw_paid or _draw_layer == null or not _draw_layer.visible: return
 	if _pool.is_empty():
 		_toast("卡池已空，没法刷新")
@@ -3935,6 +3948,7 @@ func _on_str_tile() -> void:
 		_coin_lb.text = str(_wen)
 	_str_lv += 1
 	print("[STR] t=%.1f lv=%d wen=%d" % [_run_time, _str_lv, _wen])
+	_act("str_single", "lv=%d" % _str_lv)
 	_apply_str_levels(1)
 	Aud.sfx("ui_click", -6.0)
 	_str_pop("强化 +1")
@@ -3997,6 +4011,7 @@ func _str_batch_upgrade() -> void:
 	for i in n:
 		_str_lv += 1
 	print("[STR] t=%.1f batch lv=%d cost=%d" % [_run_time, _str_lv, total])
+	_act("str_batch", "n=%d lv=%d cost=%d" % [n, _str_lv, total])
 	_apply_str_levels(n)
 	Aud.sfx("ui_click", -6.0)
 	_str_pop("强化 +%d（批升至 Lv%d）" % [n, _str_lv])
@@ -4013,10 +4028,12 @@ func _str_batch_upgrade() -> void:
 	_refresh_str_tile()
 
 func _hide_str_menu() -> void:
+	_panel_close("str_menu")
 	if _str_menu != null:
 		_str_menu.visible = false
 
 func _open_str_menu() -> void:
+	_panel_open("str_menu")
 	if _run_over or _str_pending:
 		return
 	if _str_menu == null:
@@ -4129,6 +4146,7 @@ func _build_str() -> void:
 	_str_ban_lb = view.caption
 
 func _open_aug_pick() -> void:
+	_panel_open("aug")
 	if _run_over or not _str_pending or _no_ui:
 		return
 	_build_str()
@@ -4215,6 +4233,7 @@ func _refresh_aug_btn() -> void:
 
 # 刷新：次数型（不花文钱，但用一次少一次）
 func _on_aug_refresh() -> void:
+	_act("refresh_aug")
 	if _run_over or not _str_pending or _str_layer == null or not _str_layer.visible:
 		return
 	if _aug_reroll <= 0:
@@ -4244,6 +4263,7 @@ func _pop_aug_cards() -> void:
 		_aug_view.pop_cards()
 
 func _hide_aug_pick() -> void:
+	_panel_close("aug")
 	if _aug_view != null:
 		_aug_view.close()
 
@@ -4261,6 +4281,7 @@ func _pick_aug(o: Dictionary, val: int) -> void:
 		_toast("属性已达上限，已更新进阶候选")
 		return
 	_str_pending = false
+	_act("aug", str(o.get("key", "")))
 	_choice_fx("aug")
 	_apply_aug(str(o["key"]), float(val))
 	_hide_aug_pick()
@@ -4411,6 +4432,7 @@ func _refresh_trea_tile() -> void:
 
 # 点［宝物］：有一手没选就接着看那一手；否则花掉一次机会、掷三张
 func _on_trea_tile() -> void:
+	_panel_open("trea")
 	if not LevelState.show_button("treasure"):
 		return
 	if _trea_pending:
@@ -4643,6 +4665,7 @@ func _pop_trea_cards() -> void:
 		_trea_view.pop_cards()
 
 func _hide_trea() -> void:
+	_panel_close("trea")
 	if _trea_view != null:
 		_trea_view.close()
 
@@ -4655,6 +4678,7 @@ func _on_trea_card(card: AugCard) -> void:
 func _pick_trea(o: Dictionary, val: int, close_hand := true) -> void:
 	if _run_over or o.is_empty() or _rare_taken.has(str(o.get("name", ""))) or _bond_taken.has(str(o.get("name", ""))):
 		return
+	_act("trea", str(o.get("name", "")))
 	if close_hand:
 		_trea_pending = false
 		_hide_trea()
@@ -4826,6 +4850,7 @@ func _bond_check() -> void:
 
 # 刷新：次数型
 func _on_trea_refresh() -> void:
+	_act("refresh_trea")
 	if _run_over or not _trea_pending or _trea_layer == null or not _trea_layer.visible:
 		return
 	if _trea_reroll <= 0:
@@ -5408,6 +5433,23 @@ func _on_core_coin(n: int) -> void:
 	_add_wen(n)
 
 # v6：一切文钱收入都走这里（好让［强化］的价钱灯跟着亮/灭）
+func _act(kind: String, detail := "") -> void:
+	_act_counts[kind] = int(_act_counts.get(kind, 0)) + 1
+	_act_log.append({"t": _run_time, "kind": kind, "detail": detail})
+	print("[ACT] t=%.1f kind=%s %s" % [_run_time, kind, detail])
+
+func _panel_open(kind: String) -> void:
+	if not _panel_open_at.has(kind):
+		_panel_open_at[kind] = Time.get_ticks_msec()
+		print("[PANEL] t=%.1f open %s" % [float(Time.get_ticks_msec() - _wall_t0) / 1000.0, kind])
+
+func _panel_close(kind: String) -> void:
+	if _panel_open_at.has(kind):
+		var dt := float(Time.get_ticks_msec() - int(_panel_open_at[kind])) / 1000.0
+		_panel_open_at.erase(kind)
+		_panel_dwells.append({"t": float(Time.get_ticks_msec() - _wall_t0) / 1000.0, "kind": kind, "dwell": dt})
+		print("[PANEL] t=%.1f close %s dwell=%.2f" % [float(Time.get_ticks_msec() - _wall_t0) / 1000.0, kind, dt])
+
 func _add_wen(raw: int) -> void:
 	_dbg_wen_in += maxi(0, raw)
 	if LevelState.current_level == 1:
@@ -5721,9 +5763,9 @@ func _fly_to_totals(layer: Control, tex: Texture2D, from: Vector2) -> void:
 		target = layer.get_global_transform().affine_inverse() * _tot_btn.get_global_rect().get_center()
 	var tw := layer.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(t, "position", target - t.size * 0.5, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(t, "position", target - t.size * 0.5, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(t, "scale", Vector2(0.28, 0.28), 0.46)
-	tw.tween_property(t, "modulate:a", 0.0, 0.14).set_delay(0.34)
+	tw.chain().tween_property(t, "modulate:a", 0.0, 0.12)
 	tw.chain().tween_callback(func() -> void:
 		if is_instance_valid(layer):
 			_merge_layers.erase(layer)
@@ -7127,6 +7169,7 @@ func _build_choice_chrome(layer: Control, title: String, hide: Callable, refresh
 	return [caption, refresh_button]
 
 func _show_god_pick() -> void:
+	_panel_open("god")
 	if _run_over or _no_ui:
 		return
 	if _draw_charge <= 0:
@@ -7238,6 +7281,7 @@ func _on_god_abandon() -> void:
 	Aud.sfx("ui_back", -10.0)
 
 func _hide_god_pick() -> void:
+	_panel_close("god")
 	if _god_root != null:
 		_hide_choice_layer(_god_layer, _god_root.get_children())
 
@@ -7250,6 +7294,7 @@ func _on_god_card(card: GodCard) -> void:
 	var charge := _draw_charge
 	_pick_god(card.aid)
 	if _draw_charge < charge:
+		_act("god", card.aid)
 		var slot: SkillSlot = _skill_slots[old_size] if _skills.size() > old_size and old_size < _skill_slots.size() else null
 		_show_invocation_portrait(card.portrait, card.aid)
 		_fly_god_seal(card.skill_art, from, slot)
@@ -9364,6 +9409,7 @@ func _q_accept() -> void:
 	_spawn_pfx("arcane/rune-circle", _hero_screen(), 1.0, "arcane", 1.4)
 	Aud.sfx("ui_open", -10.0, 1.05)
 	_q_activate(q)
+	_act("enc", str(q.get("id", "")))
 
 func _q_decline() -> void:
 	if not _q_can_act() or _q_offer.is_empty():

@@ -1,4 +1,4 @@
-﻿param([string]$Godot = 'C:/Users/zq300/Desktop/Godot_v4.7.2-stable_win64.exe', [ValidateRange(1,10)][int]$StartLevel = 1, [ValidateRange(1,10)][int]$EndLevel = 10, [switch]$PrepareOnly, [ValidateRange(60,1800)][int]$TimeoutSeconds = 420, [string]$Curio = '', [ValidateRange(1,5)][int]$CurioLevel = 1, [ValidateRange(0,1000)][int]$BasicSkillLevel = 0, [ValidateRange(0,5)][int]$BasicFamilyStars = 0, [switch]$BackwashAtFinal, [string]$RunId = '', [string]$AuditRoot = '', [switch]$NoLink, [switch]$ReuseExisting, [int]$Seed = 20261116, [switch]$RestrictStrength, [switch]$Windowed, [string]$LegacyLink = '')
+﻿param([string]$Godot = 'C:/Users/zq300/Desktop/Godot_v4.7.2-stable_win64.exe', [ValidateRange(1,10)][int]$StartLevel = 1, [ValidateRange(1,10)][int]$EndLevel = 10, [switch]$PrepareOnly, [ValidateRange(60,1800)][int]$TimeoutSeconds = 420, [string]$Curio = '', [ValidateRange(1,5)][int]$CurioLevel = 1, [ValidateRange(0,1000)][int]$BasicSkillLevel = 0, [ValidateRange(0,5)][int]$BasicFamilyStars = 0, [switch]$BackwashAtFinal, [string]$RunId = '', [string]$AuditRoot = '', [switch]$NoLink, [switch]$ReuseExisting, [int]$Seed = 20261116, [switch]$RestrictStrength, [ValidateSet('aggressive','low')][string]$StrPolicy = 'aggressive', [switch]$Windowed, [string]$LegacyLink = '')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $projectRootFull = [IO.Path]::GetFullPath($projectRoot).TrimEnd('\')
@@ -59,5 +59,5 @@ if ($reuse) {
 }
 $engineArgs = @()
 if (-not $Windowed) { $engineArgs += '--headless' }
-& $Godot @engineArgs --path $auditPath res://tools/playthrough.tscn --fixed-fps 60 -- "--start-level=$StartLevel" "--end-level=$EndLevel" "--timeout-seconds=$TimeoutSeconds" "--curio-id=$Curio" "--curio-level=$CurioLevel" "--basic-skill-level=$BasicSkillLevel" "--basic-family-stars=$BasicFamilyStars" "--backwash-at-final=$($BackwashAtFinal.IsPresent)" "--seed=$Seed" "--restrict-strength=$($RestrictStrength.IsPresent)" 2>&1 | Out-String
+& $Godot @engineArgs --path $auditPath res://tools/playthrough.tscn --fixed-fps 60 -- "--start-level=$StartLevel" "--end-level=$EndLevel" "--timeout-seconds=$TimeoutSeconds" "--curio-id=$Curio" "--curio-level=$CurioLevel" "--basic-skill-level=$BasicSkillLevel" "--basic-family-stars=$BasicFamilyStars" "--backwash-at-final=$($BackwashAtFinal.IsPresent)" "--seed=$Seed" "--restrict-strength=$($RestrictStrength.IsPresent)" "--str-policy=$StrPolicy" 2>&1 | Out-String
 exit $LASTEXITCODE

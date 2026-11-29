@@ -24,6 +24,7 @@ var audit_backwash_final := false
 var audit_backwash_used := false
 var audit_seed := 20261116
 var restrict_strength := false
+var str_policy := "aggressive"
 var waves: Array = []
 var wave_cur: Dictionary = {}
 var tracked_wave := -1
@@ -63,6 +64,8 @@ func _ready() -> void:
 			audit_seed = int(arg.get_slice("=", 1))
 		if arg.begins_with("--restrict-strength="):
 			restrict_strength = arg.get_slice("=", 1).to_lower() == "true"
+		if arg.begins_with("--str-policy="):
+			str_policy = arg.get_slice("=", 1)
 	seed(audit_seed)
 	GS.ensure_loaded()
 	GS.skill_lv["zhujue"] = audit_basic_skill_level # 仅隔离测试，可保存到本次隔离目录。
@@ -108,7 +111,7 @@ func _start() -> void:
 	boss_log_at = -1.0
 	_log("[GO] L%d" % lv)
 	_log("[SEED] %d" % audit_seed)
-	_log("[SCENARIO] build=%s seed=%d decision_cadence=0.3s" % ["restrict_strength" if restrict_strength else "auto", audit_seed])
+	_log("[SCENARIO] build=%s policy=%s seed=%d decision_cadence=0.3s" % ["restrict_strength" if restrict_strength else "auto", str_policy, audit_seed])
 	_log("[CURIO] L%d id=%s level=%d" % [lv, str(b._curio_id), int(b._curio_lv)])
 	_log("[BASIC_SKILL] L%d level=%d multiplier=%.2f" % [lv, audit_basic_skill_level, b._core.basic_skill_multiplier()])
 
@@ -213,12 +216,21 @@ func _process(dt: float) -> void:
 			b._open_aug_pick()
 			return
 		b._on_aug_card(b._aug_cards[0]); return
-	if not restrict_strength and b._str_tile != null and b._str_tile.visible and b._wen >= b._str_cost():
-		if b._str_lv >= 1 and b._wen >= b._str_batch_cost():
-			b._str_batch_upgrade()
-		else:
-			b._on_str_tile()
-		return
+	if not restrict_strength and b._str_tile != null and b._str_tile.visible:
+		if b._str_lv < 1:
+			if b._wen >= b._str_cost():
+				b._on_str_tile()
+				return
+		elif str_policy == "low":
+			if b._wen >= b._str_batch_cost():
+				b._str_batch_upgrade()
+				return
+		elif b._wen >= b._str_cost():
+			if b._wen >= b._str_batch_cost():
+				b._str_batch_upgrade()
+			else:
+				b._on_str_tile()
+			return
 	if b._trea_tile != null and b._trea_tile.visible and b._trea_charge > 0:
 		b._on_trea_tile()
 		if b._trea_layer != null and b._trea_layer.visible:
