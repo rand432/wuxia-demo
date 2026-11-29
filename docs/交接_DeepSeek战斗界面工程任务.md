@@ -1219,3 +1219,19 @@
 - 真机/长屏 B 待定；未重录关尾
 - 交付说明：`docs/交付_批次55_候选QA_2026-11-30.md`
 - 提交：53eb45a
+
+## 第五十六批交付（2026-11-30）
+
+- adb 存在、0 设备；`android_qa_device.ps1` 返回 `DEVICE=0 SKIP=1`，报告 `.shots/android_precheck/20261130_021500/report.md`
+- 缺 adb/缺 aapt2 均退出码 2；未授权/多设备当前未单列，留工具改进
+- 覆盖样本 `sample_first6/level_state.cfg` SHA `5E5CBE0D…E4A0`，预期 current6/max10/first_clear6
+- QA39/47/55 同包名同证书 versionCode 1，可覆盖对照
+- 交付说明：`docs/交付_批次56_设备预检_2026-11-30.md`
+- 提交：__H56__
+
+## 第五十七批交付（2026-11-30）
+
+- 设备未接入，真机验收待测；候选 QA55 SHA `FB3F1BC0…2508D1`
+- 接入后按 android_qa_device + sample_first6 覆盖清单执行
+- 交付说明：`docs/交付_批次57_真机待测_2026-11-30.md`
+- 提交：__H56__（与56同提交）
