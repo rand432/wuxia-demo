@@ -956,3 +956,12 @@
 - 遗留：正常窗体/真人决策、逐技能伤害来源未做
 - 交付说明：`docs/交付_批次45_后半场节奏_2026-11-29.md`
 - 提交：e16bb7e
+## 第四十六批交付（2026-11-29）
+
+- 13 项边界审计全 PASS：skill/blade/ram/ram_timing/station/result_freeze/backwash/reward_save/challenge_rewards/death_prevention/result_panel/fresh_profile/outgame_loop
+- 旧档 first_clear={6,10} 复跑 L6：WIN 372s，first_clear 不变，退出码 0
+- 新档首次 L6：WIN 372s，first_clear={6}、max=7、current=6，退出码 0
+- 重复 RunId 以退出码 9 拒绝，不污染存档；未做进程级异常恢复注入
+- 未改游戏代码
+- 交付说明：`docs/交付_批次46_边界回归_2026-11-29.md`
+- 提交：__H46__
