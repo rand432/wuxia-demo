@@ -5,6 +5,34 @@ const LS := preload("res://shared/level_state.gd")
 const GS := preload("res://shared/game_state.gd")
 const BattleArt := preload("res://kushou/battle_art.gd")
 
+class StallBattleProbe extends "res://kushou/battle_ui.gd":
+	var update_ms := 0.0
+	var skills_ms := 0.0
+	var cast_ms := 0.0
+	var cast_aid := "-"
+
+	func _process(delta: float) -> void:
+		skills_ms = 0.0
+		cast_ms = 0.0
+		cast_aid = "-"
+		var started := Time.get_ticks_usec()
+		super._process(delta)
+		update_ms = float(Time.get_ticks_usec() - started) / 1000.0
+
+	func _tick_skills(delta: float) -> void:
+		var started := Time.get_ticks_usec()
+		super._tick_skills(delta)
+		skills_ms = float(Time.get_ticks_usec() - started) / 1000.0
+
+	func _cast_skill(index: int) -> void:
+		var aid := str(_skills[index]["aid"]) if index >= 0 and index < _skills.size() else "-"
+		var started := Time.get_ticks_usec()
+		super._cast_skill(index)
+		var elapsed := float(Time.get_ticks_usec() - started) / 1000.0
+		if elapsed > cast_ms:
+			cast_ms = elapsed
+			cast_aid = aid
+
 var b = null
 var scenario := "normal"
 var duration := 30.0
@@ -14,11 +42,15 @@ var level := 6
 var blade_count := 1
 var sync_casts := false
 var native_window := false
+var trace_stalls := false
 var next_sync_cast := 0.0
 var synchronized_casts := 0
 var t := 0.0
 var samples: Array[float] = []
 var first_samples: Array[float] = []
+var stalls: Array[String] = []
+var max_frame_ms := 0.0
+var max_frame_at := 0.0
 var peak_live := 0
 var peak_nodes := 0
 var peak_fx_live := 0
@@ -55,6 +87,7 @@ func _ready() -> void:
 		if arg.begins_with("--blades="): blade_count = clampi(int(arg.get_slice("=", 1)), 1, 24)
 		if arg == "--sync-casts": sync_casts = true
 		if arg == "--native-window": native_window = true
+		if arg == "--trace-stalls": trace_stalls = true
 	process_mode = PROCESS_MODE_ALWAYS
 	seed(run_seed)
 	LS.ensure_loaded()
@@ -65,6 +98,8 @@ func _ready() -> void:
 func _spawn_battle() -> void:
 	var t0 := Time.get_ticks_usec()
 	b = BATTLE.instantiate()
+	if trace_stalls:
+		b.set_script(StallBattleProbe)
 	var battle_parent: Node = get_tree().root if native_window else self
 	battle_parent.add_child(b)
 	load_ms = float(Time.get_ticks_usec() - t0) / 1000.0
@@ -105,6 +140,14 @@ func _process(dt: float) -> void:
 	if first_samples.size() < 60:
 		first_samples.append(frame_ms)
 	samples.append(frame_ms)
+	if frame_ms > max_frame_ms:
+		max_frame_ms = frame_ms
+		max_frame_at = t
+	if trace_stalls and frame_ms > 33.3:
+		stalls.append("[STALL] t=%.3f frame=%d ms=%.2f battle_update_ms=%.2f skills_ms=%.2f cast_ms=%.2f cast_aid=%s process_monitor_ms=%.2f physics_monitor_ms=%.2f wave=%d foes=%d kills=%d queued_poses=%d blades=%d bursts=%d" % [
+			t, Engine.get_process_frames(), frame_ms, b.update_ms, b.skills_ms, b.cast_ms, b.cast_aid, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, int(b._core.wave), b._core.foes.size(), b._kills,
+			b._hero_token._pending_skill_poses.size(), b._fx_front.skill_blades.size(), b._fx_front.skill_bursts.size()])
 	peak_live = maxi(peak_live, b._core.live_foes())
 	peak_nodes = maxi(peak_nodes, get_tree().get_node_count())
 	peak_fx_live = maxi(peak_fx_live, b._frame_fx_live)
@@ -192,20 +235,20 @@ func _pct(arr: Array[float], p: float) -> float:
 func _report() -> void:
 	var over := 0
 	var over50 := 0
-	var max_i := 0
-	for i in range(samples.size()):
-		if samples[i] > 33.3: over += 1
-		if samples[i] > 50.0: over50 += 1
-		if samples[i] > samples[max_i]: max_i = i
+	for frame_ms in samples:
+		if frame_ms > 33.3: over += 1
+		if frame_ms > 50.0: over50 += 1
 	var adapter := RenderingServer.get_video_adapter_name()
 	var viewport := get_viewport().get_visible_rect().size
 	print("[PERF] scenario=%s seed=%d duration=%.0fs warm=%.0fs viewport=%dx%d renderer=%s adapter=%s" % [
 		scenario, run_seed, duration, warm, int(viewport.x), int(viewport.y), str(ProjectSettings.get_setting("rendering/renderer/rendering_method")), adapter])
 	print("[PERF] frames=%d p50=%.2f p95=%.2f p99=%.2f max=%.2f max_at=%.1fs over33=%d over50=%d first60_max=%.2f load_ms=%.1f" % [
 		samples.size(), _pct(samples, 0.50), _pct(samples, 0.95), _pct(samples, 0.99),
-		_pct(samples, 1.0), warm + float(max_i) / 60.0, over, over50, _pct(first_samples, 1.0), load_ms])
+		max_frame_ms, max_frame_at, over, over50, _pct(first_samples, 1.0), load_ms])
 	print("[PERF] peak_live=%d peak_nodes=%d peak_fx_live=%d peak_fx_pool=%d core_wave=%d kills=%d" % [
 		peak_live, peak_nodes, peak_fx_live, peak_fx_pool, int(b._core.wave), int(b._kills)])
 	if scenario == "skill_swarm":
 		print("[PERF] level=%d configured_blades=%d peak_skill_blades=%d peak_skill_bursts=%d mixed_skill_frames=%d synchronized_casts=%d" % [
 			level, blade_count, peak_skill_blades, peak_skill_bursts, mixed_skill_frames, synchronized_casts])
+	for stall in stalls:
+		print(stall)
