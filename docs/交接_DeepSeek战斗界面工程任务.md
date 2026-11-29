@@ -1253,4 +1253,4 @@
 - 新档 L1 WIN 69s、3 波、抽卡 5 次、2 卡；tutorial/continuous/decisions/fresh_profile/result_panel 5/5
 - 提示位置仍压战场中下部；真实点击六路径未逐条验；三波仅一种子
 - 交付说明：`docs/交付_批次59_首关引导_2026-11-30.md`
-- 提交：__H59__
+- 提交：9ff2ee5
