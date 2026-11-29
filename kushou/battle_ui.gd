@@ -527,6 +527,7 @@ func _ready() -> void:
 	_refresh_vitals_hud()
 	_setup_portrait_window()
 	_maybe_level_button_tutorial.call_deferred()
+	_schedule_l1_soft_hints.call_deferred()
 	var fade := ColorRect.new()
 	fade.color = Color(0.03, 0.03, 0.04, 1.0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3174,18 +3175,6 @@ func _schedule_tick(dt: float) -> void:
 		if i <= w and (i < w or _core.wave_spawn_complete()) and _core.wave_alive(i, 1) == 0:
 			_wave_settled[i] = true
 			_on_wave_clear(i)
-	# 第一关首次教学保留原来的“清空才过波”。
-	if int(LevelState.current_level) == 1 and w <= 1 and not LevelState.tutorial_l1_done():
-		if _core.wave_cleared():
-			if w < _max_wave:
-				_core.set_wave(w + 1)
-				_core.wave_reset_quota()
-				_spawn_typed_foes()
-				_wave_clock = 0.0
-			else:
-				_run_cleared = true
-				_end_run(true)
-		return
 	if w >= _max_wave:
 		_core.boss_required = true
 		if not _boss_spawned and _core.wave_spawn_complete():
@@ -3264,10 +3253,6 @@ func _process(_delta: float) -> void:
 		var level_vuln := BalanceRules.level_vuln(LevelState.current_level, _equip_vuln, _combined, _ancestor_combos)
 		if level_vuln >= 0.0:
 			_core.foe_vuln = level_vuln
-		if int(_core.wave) >= 2 and hpr <= 0.50:
-			if LevelState.current_level == 1 and not _l1_yuhu_shown:
-				_l1_yuhu_shown = true
-				_l1_tutorial("l1_yuhu", _curio_sq, "气血不足时，玉壶会自动回血", _show_curio_detail)
 		_tick_rare_buffs(_delta) # 到期先移除，再结算本帧技能，不能多借用一帧攻击。
 		if _hp_fill != null:
 			_tick_skills(_delta)
@@ -3834,19 +3819,53 @@ func _on_wave_clear(cleared_wave: int) -> void:
 			_str_tile.visible = true
 			_str_tile.hot = true
 			_str_tile.queue_redraw()
-		# 只有第一关才跑强化/文钱/头像这条教学链
-		if LevelState.current_level == 1:
-			if _str_tile != null:
-				var track_end: float = _str_tile.position.x - 16.0
-				_exp_track.size.x = track_end - _exp_track.position.x
-				_exp_lb.position.x = track_end - _exp_lb.size.x
-				_refresh_level_ui()
-			_l1_tutorial("l1_wen", _str_tile,
-				"强化可以强化自身\n提升气血、内力和伤害（强化 Lv1）",
-				func() -> void:
-					_l1_tutorial("l1_wen2", _chips.get("文钱"),
-						"强化需要消耗文钱",
-						_on_str_tile))
+			_maybe_l1_soft_str()
+
+var _soft_hints_shown := {}
+
+func _soft_hint(target: Node, text: String, key: String) -> void:
+	if _run_over or target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
+		return
+	if _soft_hints_shown.has(key) or LevelState.tutorial_was_done(key):
+		return
+	_soft_hints_shown[key] = true
+	LevelState.mark_tutorial(key)
+	var lb := Label.new()
+	lb.text = text
+	lb.size = Vector2(250, 54)
+	var gr: Rect2 = (target as Control).get_global_rect() if target is Control else Rect2(300, 1000, 120, 40)
+	var local := get_global_transform().affine_inverse() * gr.position
+	lb.position = Vector2(clampf(local.x + gr.size.x * 0.5 - 125.0, 18.0, W - 268.0),
+		clampf(local.y - 64.0, 150.0, H - 140.0))
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lb.add_theme_font_override("font", FONT)
+	lb.add_theme_font_size_override("font_size", 20)
+	lb.add_theme_color_override("font_color", Color(0.22, 0.16, 0.10))
+	lb.add_theme_color_override("font_outline_color", Color(0.97, 0.94, 0.86, 0.95))
+	lb.add_theme_constant_override("outline_size", 7)
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb.z_index = 80
+	lb.modulate.a = 0.0
+	add_child(lb)
+	var tw := create_tween()
+	tw.tween_property(lb, "modulate:a", 1.0, 0.18)
+	tw.tween_interval(3.6)
+	tw.tween_property(lb, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(lb.queue_free)
+
+func _schedule_l1_soft_hints() -> void:
+	if int(LevelState.current_level) != 1:
+		return
+	await get_tree().create_timer(2.6).timeout
+	if _run_over: return
+	_soft_hint(_draw_tile, "花灵晶抽取本局卡牌", "l1_soft_draw")
+
+func _maybe_l1_soft_str() -> void:
+	if int(LevelState.current_level) != 1:
+		return
+	_soft_hint(_str_tile, "花文钱提升本局属性", "l1_soft_str")
 
 func _l1_tutorial(key: String, target: Node, text: String, cb: Callable) -> void:
 	_tutorial(key, target, text, cb)

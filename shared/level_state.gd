@@ -5,8 +5,8 @@ const SaveFile := preload("res://shared/save_file.gd")
 
 # 十关教学关配置。波数、按钮显隐、后续卡池/掉落/教学都从这里取。
 const LEVELS := [
-	{"waves": 5,  "name": "第一关 · 教学",
-		"show": {"strengthen": true, "curio": true}},
+	{"waves": 3,  "name": "第一关 · 教学",
+		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true}},
 	{"waves": 10, "name": "第二关",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true}},
 	{"waves": 12, "name": "第三关",
@@ -36,8 +36,10 @@ const LEVELS := [
 const FEATURE_LEVEL := {
 	# 第 1 关：强化 / 进阶 / 玉壶
 	"strengthen": 1, "advance": 1, "curio": 1,
+	# 第一关先给强化与抽卡两条主线；成长线基础卡随抽卡开放
+	"draw": 1, "crystal": 1, "growth": 1,
 	# 第 2 关：抽卡 / 成长线
-	"draw": 2, "growth": 2, "crystal": 2,
+
 	# 第 3 关：宝物 / 经济线
 	"treasure": 3, "economy": 3,
 	# 第 4 关：奇遇 / 挑战 / 危途
@@ -174,13 +176,14 @@ static func show_button(kind: String, level: int = -1) -> bool:
 # L6 全系高级；L7 全系特级
 static func card_allowed(id: String, level: int = -1) -> bool:
 	var lv := current_level if level < 0 else level
-	if lv <= 1:
-		return false
 	var parts := id.split("_")
 	if parts.size() < 2:
 		return false
 	var key := str(parts[0])
 	var tier := int(parts[1])
+	if lv <= 1:
+		# 第一关只放已接通的基础成长卡，避免首抽引入复杂条件
+		return key in LINE_GROWTH and tier <= 1
 	if key in LINE_GROWTH:
 		pass
 	elif key in LINE_ECON:

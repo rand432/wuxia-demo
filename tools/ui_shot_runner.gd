@@ -77,7 +77,7 @@ func _ready() -> void:
 		node._tutorial_pause(false)
 	if fill_window:
 		# 长屏试验 B：底栏贴屏幕底，作为 A/B 对照稿；正式入口未接
-		var dock := node.get_node_or_null("Dock")
+		var dock: Node = node.get_node_or_null("Dock")
 		if dock != null and dock is Control:
 			(dock as Control).position.y = holder.size.y - 104.0
 	await _wait(600)
@@ -117,6 +117,21 @@ func _ready() -> void:
 		get_tree().quit(0)
 		return
 
+	if action == "l1hint":
+		await _wait(1200)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
+	if action == "l1drawhint":
+		await _wait(5500)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
+	if action == "l1strhint":
+		await _wait(26000)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
 	if action == "draw":
 		node._show_draw(true)
 		await _wait(300)
