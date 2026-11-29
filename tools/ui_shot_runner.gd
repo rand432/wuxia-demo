@@ -106,6 +106,30 @@ func _ready() -> void:
 		get_tree().quit(0)
 		return
 
+	if action == "draw":
+		node._show_draw(true)
+		await _wait(300)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
+	if action == "god":
+		node._show_god_pick()
+		await _wait(300)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
+	if action == "trea":
+		node._on_trea_tile()
+		await _wait(300)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
+	if action == "chal":
+		node._toggle_challenge()
+		await _wait(300)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
 	if action == "strtile":
 		node._str_tile.visible = true
 		node._str_lv = 5
