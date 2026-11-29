@@ -41,6 +41,10 @@ const HERO_SKILL_FRAMES_PATH := "res://assets/char/player_skill_poses_v2.png"
 const HERO_SKILL_ROWS := {"chenshi": 0, "liuqingqing": 1, "qingluan": 2, "gundilong": 3, "xiaoqier": 4}
 const BATTLE_FRAMES_PATH := "res://assets/art/fx/battle_bursts_v1.png"
 const SKILL_FRAMES_PATH := "res://assets/art/fx/skill_bursts_v1.png"
+const COMBAT_SKILL_ATLAS := preload("res://assets/art/fx/combat_skill_frames_v1.svg")
+const COMBAT_SKILL_CELL := 192
+const COMBAT_SKILL_COLUMNS := 6
+enum SkillFrame { RAM_ROLL, THROWN_BLADE, BONE_STRIKE, HEAL, QUICK_GRAB, LANTERN, RAM_IMPACT, BLADE_IMPACT }
 const DRAGON_FRAMES_PATH := "res://assets/gen/allies/river_dragon.png"
 const DRAGON_WAVE_PATH := "res://assets/art/fx/dragon_wave_v1.png"
 const CURIO_DETAIL_FRAME_PATH := "res://assets/ui/detail_frame.png"
@@ -49,3 +53,7 @@ const FINAL_BEAST_FRAME_ID := "kunshou_zhongyan_v1"
 
 static func foe_art_path(key: String) -> String:
 	return "res://assets/gen/enemies/foe_%s.png" % key
+
+static func combat_skill_region(row: int, progress: float) -> Rect2:
+	var column := clampi(int(progress * COMBAT_SKILL_COLUMNS), 0, COMBAT_SKILL_COLUMNS - 1)
+	return Rect2(column * COMBAT_SKILL_CELL, row * COMBAT_SKILL_CELL, COMBAT_SKILL_CELL, COMBAT_SKILL_CELL)

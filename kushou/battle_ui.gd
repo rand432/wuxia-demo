@@ -334,6 +334,9 @@ var _draw_refresh_btn: Button = null
 var _hero_token = null
 var _hero_visual_offset := Vector2.ZERO
 var _hero_dash_tween: Tween = null
+var _ram_visual_victim: Dictionary = {}
+var _ram_victim_origin := Vector2.ZERO
+var _ram_victim_mix := 1.0
 var _foe_tokens := {}
 var _no_tokens := false   # 对照测试用：不创建/不更新怪的本体
 var _no_ui := false       # 对照测试用：不创建 UI 面板
@@ -3076,6 +3079,7 @@ func _quit() -> void:
 		# 场景会延迟释放；离树后立即拒绝旧奖励和结算回调。
 		_run_over = true
 		_clear_merge_fx()
+		_clear_skill_motion()
 		_reset_camera()
 		_clear_invocation_portrait()
 		_clear_field_flash()
@@ -3349,8 +3353,12 @@ func _process(_delta: float) -> void:
 				f["_tid"] = _foe_seq
 			var tid: int = int(f["_tid"])
 			var tk := _foe_tokens.get(tid) as TokenActor
-			var y := float(f["y"])
-			var on_field := y >= MIN_VISIBLE_FOE_Y
+			var feet := Vector2(float(f["x"]), float(f["y"]))
+			var ram_victim := is_same(f, _ram_visual_victim)
+			if ram_victim:
+				feet = _ram_victim_origin.lerp(feet, _ram_victim_mix)
+			var awaiting_ram_impact := ram_victim and _ram_victim_mix <= 0.0
+			var on_field := feet.y >= MIN_VISIBLE_FOE_Y
 			var hp := float(f["hp"])
 			if tk == null and (not on_field or hp <= 0.0 or bool(f.get("_death_settled", false))):
 				continue
@@ -3361,7 +3369,6 @@ func _process(_delta: float) -> void:
 				tk.hp_ratio = ratio
 				_foe_tokens[tid] = tk
 			active[tid] = true
-			var feet := Vector2(float(f["x"]), y)
 			tk.position = _core.position + feet
 			if f.has("cold_t") or tk.frost_chilled or tk.frost_frozen:
 				var alive := hp > 0.0 and float(f.get("dying", 0.0)) <= 0.0
@@ -3382,13 +3389,14 @@ func _process(_delta: float) -> void:
 					tk.queue_redraw()
 			if bool(f.get("boss", false)):
 				tk.boss_warning = boss_casts.get(tid, {})
-			if ratio > 0.0 and ratio < tk.hp_ratio - 0.0015 and tk._hit_t <= 0.0:
-				tk.play_hit(tk.position - _hero_token.position)
-			if absf(ratio - tk.hp_ratio) > 0.0015:
-				tk.hp_ratio = ratio
-				tk.queue_redraw()
-			if bool(f.get("_death_settled", false)):
-				tk.play_down()
+			if not awaiting_ram_impact:
+				if ratio > 0.0 and ratio < tk.hp_ratio - 0.0015 and tk._hit_t <= 0.0:
+					tk.play_hit(tk.position - _hero_token.position)
+				if absf(ratio - tk.hp_ratio) > 0.0015:
+					tk.hp_ratio = ratio
+					tk.queue_redraw()
+				if bool(f.get("_death_settled", false)):
+					tk.play_down()
 			tk.visible = on_field and not tk.death_finished()
 		for tid in _foe_tokens.keys():
 			if not active.has(tid):
@@ -3568,6 +3576,7 @@ func _on_hero_down() -> void:
 	if _bm != null and _bm.try_prevent_death():
 		_core.running = true
 		return
+	_clear_skill_motion()
 	_clear_invocation_portrait()
 	var failed_wave := int(_core.wave)
 	_withdrawn_waves[failed_wave] = true
@@ -3643,9 +3652,7 @@ func _clear_merge_fx() -> void:
 
 func _end_run(win: bool) -> void:
 	_clear_merge_fx()
-	_hero_visual_offset = Vector2.ZERO
-	if _hero_dash_tween != null and _hero_dash_tween.is_valid():
-		_hero_dash_tween.kill()
+	_clear_skill_motion()
 	if _run_over:
 		return
 	if _core != null:
@@ -5396,6 +5403,8 @@ func _family_card_allowed(id: String) -> bool:
 func _grant_ancestor(aid: String) -> void:
 	if aid == "mingzhu":
 		_mingzhu = true
+		if _core != null and _fx_front != null:
+			_fx_front.spawn_skill_frame(BattleArt.SkillFrame.LANTERN, _hero_screen() - FIELD_POS - Vector2(0, 65), 140.0, 0.68)
 	if aid == "zhiyuan":
 		_enable_zhiyuan()
 	if aid == "chenshi2":
@@ -6909,9 +6918,10 @@ func _cast_skill(i: int) -> void:
 		var times := 1
 		if _baicao:
 			times = _baicao_times()
-		_skill_fx("木系", _hero_screen() - Vector2(0, 32))
-		if _fx_front != null and float(md0.get("aura", 0.0)) > 0.0:
-			_fx_front.spawn_poison_ring(_hero_screen() - FIELD_POS, _poison_radius(md0))
+		if _fx_front != null:
+			_fx_front.spawn_skill_frame(BattleArt.SkillFrame.HEAL, _hero_screen() - FIELD_POS - Vector2(0, 48), 142.0, 0.51)
+			if float(md0.get("aura", 0.0)) > 0.0:
+				_fx_front.spawn_poison_ring(_hero_screen() - FIELD_POS, _poison_radius(md0))
 		for _i in times:
 			if not _skill_batch_active(epoch): return
 			_cast_heal(float(sk["mul"]), aid0)
@@ -6993,8 +7003,10 @@ func _cast_skill(i: int) -> void:
 			f["para"] = maxf(float(f.get("para", 0.0)), para_s)
 		_core._push_float(float(f["x"]), float(f["y"]) - 46.0, str(sk["name"]), sk["col"], true)
 		var hit_pos: Vector2 = _core.position + Vector2(float(f["x"]), float(f["y"]) - 26.0)
-		if aid == "xiaoqier":
-			_spawn_pfx("impacts/quick-tap", hit_pos, 0.80, "gold", 1.2, 1.15)
+		if aid == "xiaoqier" and _fx_front != null:
+			_fx_front.spawn_skill_frame(BattleArt.SkillFrame.QUICK_GRAB, hit_pos - FIELD_POS, 124.0, 0.38, 0.055)
+		elif aid == "chenshi" and _fx_front != null:
+			_fx_front.spawn_skill_frame(BattleArt.SkillFrame.BONE_STRIKE, hit_pos - FIELD_POS, 127.0, 0.34, 0.055)
 		else:
 			_skill_fx(dtype, hit_pos)
 		if float(f.get("hp", 0.0)) <= 0.0:
@@ -7948,6 +7960,7 @@ func _devour_random() -> void:
 func _backwash() -> void:
 	if _core == null or not _skill_batch_active(_core._enemy_attack_epoch):
 		return
+	_clear_skill_motion()
 	var w := int(_core.wave)
 	var nw := maxi(1, w - 5)
 	# 回到普通波时不能沿用末波的首领门槛，也不能让旧场上的攻击追到重刷波。
@@ -8346,8 +8359,9 @@ func _charge_ram() -> void:
 		return
 	var f0: Dictionary = foes[0]
 	var hp0 := Vector2(_core.hero_pos)
-	_start_hero_dash(Vector2(float(f0["x"]), float(f0["y"])) - hp0)
-	var dir := (Vector2(float(f0["x"]), float(f0["y"])) - hp0)
+	var target := Vector2(float(f0["x"]), float(f0["y"]))
+	var dir := target - hp0
+	_start_hero_dash(dir, _ram_streak.bind(hp0, target), f0)
 	_skill_pose_direction = dir
 	if dir.length() < 1.0:
 		dir = Vector2(0, -1)
@@ -8356,10 +8370,7 @@ func _charge_ram() -> void:
 	var ctx := {"damage": _ram_damage(), "budget": 999 if _ram_shiny else 1,
 		"shiny": _ram_shiny, "epoch": epoch, "hits": {_ram_foe_id(f0): true}, "bounced": {}}
 	ctx["chain_damage"] = float(ctx["damage"]) * (1.0 + float(_ram_mods().get("chain_dmg", 0.0)) / 100.0)
-	# 冲撞演出：一道土黄streak
-	_ram_streak(hp0, Vector2(float(f0["x"]), float(f0["y"])))
 	_core._apply_dmg(f0, float(ctx["damage"]), "物理")
-	_core._push_float(float(f0["x"]), float(f0["y"]) - 46.0, "肉蛋冲击", Color(0.92, 0.80, 0.42), true)
 	if float(f0.get("hp", 0.0)) <= 0.0:
 		_core._kill_foe(f0)
 	if not _skill_batch_active(epoch):
@@ -8372,24 +8383,54 @@ func _charge_ram() -> void:
 	f0["_ky"] = dir.y * RAM_KNOCK * pm
 	f0["_seg_a"] = Vector2(float(f0["x"]), float(f0["y"]))   # 扫掠起点
 	f0["_ram_ctx"] = ctx
-	_core.Shake_add(7.0)
-	Aud.sfx("hit_heavy", -6.0)
 
-func _start_hero_dash(delta: Vector2) -> void:
-	if delta.length() < 1.0:
+func _start_hero_dash(delta: Vector2, impact := Callable(), victim: Dictionary = {}) -> void:
+	if delta.length_squared() < 1.0 and not impact.is_valid():
 		return
+	_stop_hero_dash()
+	if not victim.is_empty():
+		_ram_visual_victim = victim
+		_ram_victim_origin = Vector2(float(victim["x"]), float(victim["y"]))
+		_ram_victim_mix = 0.0
+	var duration := clampf(0.30 + delta.length() / 1200.0, 0.38, 0.62)
+	_hero_dash_tween = create_tween()
+	_hero_dash_tween.tween_interval(0.06)
+	_hero_dash_tween.tween_method(_animate_hero_dash.bind(delta), 0.0, 1.0, duration)
+	if impact.is_valid():
+		_hero_dash_tween.parallel().tween_callback(impact).set_delay(duration * 0.44)
+	_hero_dash_tween.tween_callback(_finish_hero_dash)
+
+func _animate_hero_dash(progress: float, off: Vector2) -> void:
+	var travel := ease(progress / 0.44, 0.55) if progress < 0.44 else 1.0 - ease((progress - 0.44) / 0.56, 1.8)
+	_hero_visual_offset = off * travel
+	_ram_victim_mix = clampf((progress - 0.44) / 0.46, 0.0, 1.0)
+	if is_instance_valid(_hero_token):
+		_hero_token.set_ram_roll(progress)
+
+func _finish_hero_dash() -> void:
+	_hero_dash_tween = null
+	_hero_visual_offset = Vector2.ZERO
+	_ram_visual_victim = {}
+	_ram_victim_mix = 1.0
+	if is_instance_valid(_hero_token):
+		_hero_token.set_ram_roll(-1.0)
+
+func _stop_hero_dash() -> void:
 	if _hero_dash_tween != null and _hero_dash_tween.is_valid():
 		_hero_dash_tween.kill()
-	_hero_visual_offset = Vector2.ZERO
-	var off := delta.normalized() * minf(delta.length() * 0.55, 96.0)
-	_hero_dash_tween = create_tween()
-	_hero_dash_tween.tween_property(self, "_hero_visual_offset", off, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_hero_dash_tween.tween_property(self, "_hero_visual_offset", Vector2.ZERO, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_finish_hero_dash()
+
+func _clear_skill_motion() -> void:
+	_stop_hero_dash()
+	if is_instance_valid(_fx_front):
+		_fx_front.clear_skill_actions()
 
 func _ram_streak(a: Vector2, b: Vector2) -> void:
 	if _fx_front != null:
-		_fx_front.spawn_skill_trail(a, b, Color(0.97, 0.70, 0.38), 13.0)
-	_skill_fx("物理", _core.position + b)
+		_fx_front.spawn_skill_trail(a.lerp(b, 0.58), b, Color(0.97, 0.70, 0.38), 9.0)
+		_fx_front.spawn_skill_frame(BattleArt.SkillFrame.RAM_IMPACT, b - Vector2(0, 22), 134.0, 0.33)
+	_core.Shake_add(7.0)
+	Aud.sfx("hit_heavy", -6.0)
 
 func _tick_knock(dt: float) -> void:
 	if _core == null:
@@ -8585,7 +8626,6 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 		if not _core.foes.has(f) or float(f.get("hp", 0.0)) <= 0.0 or bool(f.get("_death_settled", false)) or float(f.get("dying", 0.0)) > 0.0:
 			continue
 		_core._apply_dmg(f, base, "物理")
-		_core._push_float(float(f["x"]), float(f["y"]) - 42.0, "飞刃", Color(0.55, 0.82, 0.90), i == 0)
 		if float(f.get("hp", 0.0)) <= 0.0:
 			_core._kill_foe(f)
 		if not _skill_batch_active(epoch):
@@ -8601,17 +8641,20 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 			if not _core.foes.has(f2) or float(f2.get("hp", 0.0)) <= 0.0 or bool(f2.get("_death_settled", false)) or float(f2.get("dying", 0.0)) > 0.0:
 				continue
 			_core._apply_dmg(f2, base * vmul, "物理")
-			_core._push_float(float(f2["x"]), float(f2["y"]) - 62.0, "回程", Color(0.75, 0.95, 1.0), true)
 			if float(f2.get("hp", 0.0)) <= 0.0:
 				_core._kill_foe(f2)
 			if not _skill_batch_active(epoch):
 				return
 	if _fx_front != null:
 		var reach := minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN
-		var tip := origin + d * reach
-		_fx_front.spawn_skill_trail(origin, tip, Color(0.49, 0.87, 0.96), 6.5)
-		if volley and n > 0:
-			_fx_front.spawn_skill_trail(tip + d.orthogonal() * 8.0, origin, Color(0.75, 0.97, 1.0), 5.0)
+		var hand := Vector2(-19.0 if _skill_pose_direction.x < 0.0 else 19.0, -46.0)
+		var launch := origin + hand
+		var hit_pos := Vector2.INF
+		if n > 0:
+			var last: Dictionary = hits[n - 1]["f"]
+			hit_pos = Vector2(float(last["x"]), float(last["y"]) - 33.0)
+		var tip := origin + d * reach - Vector2(0.0, 39.0)
+		_fx_front.spawn_skill_blade(launch, tip, volley and n > 0, hit_pos)
 
 # ---------------- 万刃（苏青鸾炫卡） ----------------
 func _enable_wanren() -> void:

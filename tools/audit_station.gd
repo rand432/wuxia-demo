@@ -81,8 +81,12 @@ func _process(dt: float) -> bool:
 		b._core.clear_zone()
 		b._start_hero_dash(Vector2(90, -40))
 		phase = 6
-	if phase == 6 and t > 10.8:
+	if phase == 6 and t > 10.15:
+		_check("滚地龙变成球形并向前滚动", b._hero_token._ram_roll >= 0.0 and b._hero_visual_offset.length() > 1.0)
+		phase = 9
+	if phase == 9 and t > 10.8:
 		_check("滚地龙冲刺偏移会归零", b._hero_visual_offset.length() < 0.5)
+		_check("滚地龙回位后恢复角色姿态", b._hero_token._ram_roll < 0.0)
 		_check("冲刺期间脚点不变", b._core.hero_pos.distance_to(b._core._home) < 2.0)
 		b._start_hero_dash(Vector2(80, 0))
 		phase = 7
@@ -91,6 +95,7 @@ func _process(dt: float) -> bool:
 		phase = 8
 	if phase == 8 and t > 11.4:
 		_check("死亡/结算清除冲刺偏移", b._hero_visual_offset.length() < 0.5)
+		_check("死亡/结算清除球形姿态", b._hero_token._ram_roll < 0.0)
 		print("PASS: station fixed, focus, ranged, statue, zone and dash return" if failures.is_empty() else ("FAIL: " + str(failures)))
 		quit(0 if failures.is_empty() else 1)
 	return false

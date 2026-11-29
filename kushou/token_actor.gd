@@ -10,6 +10,7 @@ extends Node2D
 # ============================================================
 
 const CharArt := preload("res://shared/char_art.gd")
+const BattleArt := preload("res://kushou/battle_art.gd")
 const UI_FONT := preload("res://fonts/ink.ttf")
 const HERO_OUTLINE := preload("res://kushou/hero_outline.gdshader")
 const SKILL_POSE_TIME := 0.36
@@ -411,6 +412,8 @@ func play_cast(direction := Vector2.ZERO) -> void:
 	_cast_time = 0.32
 
 func set_ram_roll(progress: float) -> void:
+	if progress == _ram_roll:
+		return
 	_ram_roll = progress
 	if is_instance_valid(_sprite):
 		_sprite.visible = progress < 0.0
@@ -527,20 +530,11 @@ func reset_pose() -> void:
 
 
 func _draw_ram_roll() -> void:
-	var center := Vector2(0.0, -31.0)
-	var angle := TAU * 2.0 * _ram_roll
-	var dark := Color(0.09, 0.13, 0.13)
-	var gold := Color(0.97, 0.68, 0.29)
 	draw_set_transform(Vector2(0, -3), 0.0, Vector2(1.0, 0.28))
 	draw_circle(Vector2.ZERO, 31.0, Color(0.07, 0.06, 0.05, 0.55))
-	draw_set_transform(center, angle)
-	draw_circle(Vector2.ZERO, 34.0, dark, true, -1.0, true)
-	draw_circle(Vector2(-2, -2), 30.0, Color(0.22, 0.35, 0.31), true, -1.0, true)
-	draw_arc(Vector2.ZERO, 29.0, -1.0, 1.90, 22, gold, 3.0, true)
-	draw_arc(Vector2(3, 4), 18.0, 0.70, 4.86, 18, dark, 5.5, true)
-	draw_arc(Vector2(3, 4), 15.0, 1.15, 3.02, 12, Color(0.61, 0.53, 0.33), 2.4, true)
-	draw_circle(Vector2(-15, -15), 8.0, dark, true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
+	var frame := BattleArt.combat_skill_region(BattleArt.SkillFrame.RAM_ROLL, _ram_roll)
+	draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS, Rect2(-67, -102, 134, 134), frame)
 
 func _draw() -> void:
 	if _ram_roll >= 0.0:

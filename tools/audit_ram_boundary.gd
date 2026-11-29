@@ -43,9 +43,11 @@ func _run() -> void:
 	var second := _foe(c, 360, 400)
 	b._charge_ram()
 	assert(first["hp"] == 960.0)
+	assert(is_same(b._ram_visual_victim, first) and b._ram_victim_mix == 0.0 and b._ram_victim_origin == Vector2(360, 500))
 	var old_ctx: Dictionary = first["_ram_ctx"]
 	b._tick_knock(0.08)
 	assert(second["hp"] == 960.0 and old_ctx["budget"] == 0)
+	assert(first["y"] < 500.0 and b._ram_victim_mix == 0.0)
 	b._charge_ram() # 现在second更近，反过来撞到first，不应被上一轮的标记排除。
 	b._tick_knock(1.0 / 60.0)
 	assert(first["hp"] == 920.0 and second["hp"] == 920.0)

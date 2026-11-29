@@ -8,6 +8,7 @@ extends Control
 
 const FONT := preload("res://fonts/ink.ttf")
 const SWORD_ART := preload("res://assets/char/jian_ink_v1.png")
+const BattleArt := preload("res://kushou/battle_art.gd")
 const INK := Color(0.13, 0.12, 0.11)
 const GOLD := Color(0.85, 0.66, 0.23)
 const MAX_HITS := 24
@@ -16,6 +17,9 @@ const MAX_CLUSTER_NUMBERS := 6
 const NUMBER_CLUSTER_RADIUS_SQ := 156.0 * 156.0
 const MAX_DEFEATS := 14
 const MAX_ENEMY_ATTACKS := 24
+const MAX_SKILL_BLADES := 12
+const MAX_SKILL_BURSTS := 16
+const BLADE_RELEASE_TIME := 0.07
 const NUMBER_OFFSETS := [Vector2.ZERO, Vector2(33, -23), Vector2(-36, -23), Vector2(0, -45)]
 
 var front := false
@@ -25,6 +29,8 @@ var nums: Array = []
 var defeats: Array[Dictionary] = []
 var cast_seals: Array[Dictionary] = []
 var skill_trails: Array[Dictionary] = []
+var skill_blades: Array[Dictionary] = []
+var skill_bursts: Array[Dictionary] = []
 var enemy_attacks: Array[Dictionary] = []
 var _sword: AtlasTexture
 
@@ -165,6 +171,32 @@ func spawn_skill_trail(origin: Vector2, target: Vector2, tint: Color, width: flo
 	skill_trails.append({"origin": origin, "target": target, "tint": tint, "width": width, "age": 0.0})
 	queue_redraw()
 
+func spawn_skill_blade(origin: Vector2, target: Vector2, returns: bool, impact := Vector2.INF) -> void:
+	if skill_blades.size() >= MAX_SKILL_BLADES:
+		skill_blades.pop_front()
+	var distance := origin.distance_to(target)
+	var leg := clampf(distance / 1250.0, 0.18, 0.38)
+	var duration := leg + 0.20 if returns else leg
+	skill_blades.append({"origin": origin, "target": target, "leg": leg, "duration": duration, "age": -BLADE_RELEASE_TIME})
+	if impact != Vector2.INF:
+		var fraction := clampf((impact - origin).dot(origin.direction_to(target)) / maxf(distance, 1.0), 0.0, 1.0)
+		spawn_skill_frame(BattleArt.SkillFrame.BLADE_IMPACT, impact, 82.0, 0.26, BLADE_RELEASE_TIME + leg * fraction)
+	queue_redraw()
+
+func spawn_skill_frame(row: int, center: Vector2, extent: float, duration: float, delay := 0.0) -> void:
+	if skill_bursts.size() >= MAX_SKILL_BURSTS:
+		skill_bursts.pop_front()
+	var size_px := Vector2.ONE * extent
+	skill_bursts.append({"row": row, "rect": Rect2(center - size_px * 0.5, size_px), "age": -delay, "duration": duration})
+	queue_redraw()
+
+func clear_skill_actions() -> void:
+	if skill_blades.is_empty() and skill_bursts.is_empty():
+		return
+	skill_blades.clear()
+	skill_bursts.clear()
+	queue_redraw()
+
 func _process(delta: float) -> void:
 	var dirty := false
 	for i in range(enemy_attacks.size() - 1, -1, -1):
@@ -198,6 +230,13 @@ func _process(delta: float) -> void:
 			if float(events[i]["age"]) >= 0.24:
 				events.remove_at(i)
 			dirty = true
+	for actions in [skill_blades, skill_bursts]:
+		for i in range(actions.size() - 1, -1, -1):
+			var action: Dictionary = actions[i]
+			action["age"] += delta
+			if float(action["age"]) >= float(action["duration"]):
+				actions.remove_at(i)
+			dirty = true
 	if dirty:
 		queue_redraw()
 
@@ -207,6 +246,12 @@ func _draw() -> void:
 			_draw_cast_seal(seal)
 		for trail in skill_trails:
 			_draw_skill_trail(trail)
+		for blade in skill_blades:
+			_draw_skill_blade(blade)
+		for burst in skill_bursts:
+			if float(burst["age"]) >= 0.0:
+				var frame := BattleArt.combat_skill_region(int(burst["row"]), float(burst["age"]) / float(burst["duration"]))
+				draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS, burst["rect"], frame)
 		for strike in enemy_attacks:
 			_draw_enemy_attack(strike)
 		for defeat in defeats:
@@ -261,6 +306,29 @@ func _draw_skill_trail(trail: Dictionary) -> void:
 		var shoulder := origin.lerp(target, 0.42 + progress * 0.48)
 		draw_colored_polygon(PackedVector2Array([tail, shoulder + side, target, shoulder - side]), Color(tint, alpha * 0.58))
 	draw_line(tail, target, Color(tint.lightened(0.55), alpha), 2.5 * alpha + 0.7, true)
+
+func _draw_skill_blade(blade: Dictionary) -> void:
+	var origin: Vector2 = blade["origin"]
+	var target: Vector2 = blade["target"]
+	var age: float = blade["age"]
+	if age < 0.0:
+		return
+	var leg: float = blade["leg"]
+	var duration: float = blade["duration"]
+	if age >= leg:
+		var swap := origin
+		origin = target
+		target = swap
+	var progress := age / leg if age < leg else (age - leg) / (duration - leg)
+	var alpha := clampf((duration - age) / 0.045, 0.0, 1.0)
+	var tip := origin.lerp(target, progress)
+	var tail := origin.lerp(target, maxf(0.0, progress - 0.24))
+	draw_line(tail, tip, Color(0.37, 0.93, 0.96, alpha * 0.46), 4.0, true)
+	draw_line(tail, tip, Color(0.84, 1.0, 1.0, alpha * 0.65), 1.5, true)
+	draw_set_transform(tip, (target - origin).angle())
+	var frame := BattleArt.combat_skill_region(BattleArt.SkillFrame.THROWN_BLADE, progress)
+	draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS, Rect2(-36, -36, 72, 72), frame, Color(1, 1, 1, alpha))
+	draw_set_transform(Vector2.ZERO)
 
 func _draw_enemy_attack(strike: Dictionary) -> void:
 	var origin: Vector2 = strike["origin"]
