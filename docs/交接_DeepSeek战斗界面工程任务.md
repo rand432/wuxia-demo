@@ -1040,6 +1040,15 @@
 - 使用 `tools/export_android_qa.ps1` 向新 QA 目录导出，保留 QA47 对照包。提交清单记录完整 SHA-256、包名、签名、大小、固定提交及资源抽查；验证探针、录像、日志和隔离存档均未入包。导出失败保留已有候选。
 - 末波结算回归补充：首领登场后取得增怪效果时，实际击败首领后仍要等新增末波定额投放并清掉，最终清波奖励和首通才结算。改前复现见 `.shots/runs/8a5c8286696944859478d146897488b7/results/continuous.log`，改后真实击杀路径见 `.shots/runs/daa3557089684ab4853d71d02ee6478f/results/continuous.log`。8 项相关审计通过；固定种子隔离新档第六关 372 秒、第十关 313 秒均通关，日志位于 `.shots/runs/codex-final-quota-6a6b4633-l6/` 和 `codex-final-quota-6a6b4633-l10/`。
 
+- 普通波补同类边界：已经投放完的当前波拿到增怪效果后，即便场上一时空了，也等新增定额出场并清掉才发奖；换波后旧怪仍随所属波结算。改前失败日志为 `.shots/runs/4978ba8d33314c59bb1a077e1dc17460/results/continuous.log`，改后 7 项审计均通过，见 `.shots/runs/d0d3ecd37bcf469ead7ad75ab9da4783/results/`。种子 20261119 下 L6 338 秒胜利，L10 改前、改后均在 332 秒战败，首领剩余 4631/10412，两侧的结算和决策字段一致。对照日志见 `.shots/runs/codex-wave-extension-baseline-1e26da4a/playthrough.log` 和 `.shots/runs/codex-wave-extension-6d7d8ae5-l10/playthrough.log`。
+
+- 回潮清波回归补充：撤场的旧敌不计击杀。重刷波实际投放完后，之前尚未发放的清波奖可在击败新怪后领一次；已领过的波保持一次，回退范围之外被撤走的波不补奖。改前漏奖见 `.shots/runs/7caf1922d489443bb783a61dfeacd838/results/continuous.log`，改后 7 项审计通过，见 `.shots/runs/344a6e9fa8fb4b29914ed0bb66f3bf8c/results/`。首轮挑战音效计数断言单次失败，单独复跑和整组重跑均通过，首轮日志保留在 `.shots/runs/e86a7edb6de246f4ac9c12f321761e67/results/`。
+- 受控第六关完整流程在末波触发回潮 20→15，同种子默认 420 秒预算在首领已重出后超时；仅延长测试预算后 440 秒通关并保存首通。日志为 `.shots/runs/codex-backwash-finale-6dfdb305/playthrough.log` 和 `.shots/runs/codex-backwash-finale-extended-ecd81861/playthrough.log`。
+
+- 挑战音效计数已按实际播放间隔核验。实测连续击杀 17 ms 内金币音 1 次，刻意跨过 105 ms 间隔的样本在 115 ms 内播放 2 次。四种挑战击倒音仍各播一次。这解释了耗时较长的用例为何可以合法收到第二次，但旧失败样本缺少耗时，保留原记录。音效与波次关联审计 6/6 通过，日志见 `.shots/runs/f3907ccea6834e99a7c6400b92e380b0/results/`。
+
+- 合并前全量自动审计 92/92 通过。测试使用以 `4d94966` 为起点的隔离代码副本，含末波与普通波新增定额检查、回潮重刷清波修复及挑战音效计数修订。证据在 `.shots/runs/codex-integrated-regression-c82a4eae/`，其中 `source-status.txt` 和 `snapshot-sha256.txt` 记录测试内容，`results/results.json` 记录逐项结果。正式候选仍从第五十五批的固定合并提交重新取证。
+
 ### 第五十六批 · Android 设备和覆盖样本预检
 
 **P1｜可立即做桌面预检。** 用 `tools/android_qa_device.ps1` 的 `-Adb` 指定实际 SDK 路径，再执行设备清单核对。覆盖命令未找到、清单为空、未授权和多设备的诊断路径；无实机的分支可用模拟清单复验。报告分别标出 ADB 可用、设备已授权、已安装三种状态。
@@ -1061,3 +1070,13 @@
 - 失败路径与 L6/L10 正式录像留第五十批；结果页无独立“下一关”按钮
 - 交付说明：`docs/交付_批次49_关尾录制_2026-11-30.md`
 - 提交：1bf676b
+
+## 第五十批交付（2026-11-30）
+
+- 60fps 录 L6 WIN 372s、L10 WIN 304s、L10 受限 LOSE 321s，转 30fps 成片；结果页/回主界面/尾帧均有时码
+- 成片 377.97s / 310.27s / 326.57s；结果页截图三张
+- 发现「刺骨」飘字盖结算标题：结果视图 z 40→70，`4d94966`；复录 L6 标题正常
+- 结果页无“下一关”按钮，L6→L7 路径不可执行，遗留
+- 30fps 旧 L10 失败是录制帧率改变推进速度，不作平衡依据
+- 交付说明：`docs/交付_批次50_真实关尾_2026-11-30.md`
+- 提交：__H50__
