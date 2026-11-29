@@ -128,7 +128,7 @@ func _ready() -> void:
 		get_tree().quit(0)
 		return
 	if action == "l1strhint":
-		await _wait(26000)
+		await _wait(9000)
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return

@@ -2457,7 +2457,7 @@ func _build_bottom() -> void:
 	_trea_tile.visible = LevelState.show_button("treasure")
 	_mate_tile = _tile(292, 1128, 124, "mate", "请神", false)
 	_mate_tile.visible = LevelState.show_button("mate")
-	_str_tile = _tile(590, 1152, 112, "skill", "强化", false) if village else _tile(426, 1128, 124, "skill", "强化", false)
+	_str_tile = _tile(426, 1128, 124, "skill", "强化", false)
 	# 强化固定隐藏：清完第一波的教学那一刻才亮出来（不因重玩而提前显示）
 	_str_tile.visible = false
 	_str_tile.hot = false
@@ -3832,18 +3832,16 @@ func _soft_hint(target: Node, text: String, key: String) -> void:
 	LevelState.mark_tutorial(key)
 	var lb := Label.new()
 	lb.text = text
-	lb.size = Vector2(250, 54)
-	var gr: Rect2 = (target as Control).get_global_rect() if target is Control else Rect2(300, 1000, 120, 40)
-	var local := get_global_transform().affine_inverse() * gr.position
-	lb.position = Vector2(clampf(local.x + gr.size.x * 0.5 - 125.0, 18.0, W - 268.0),
-		clampf(local.y - 64.0, 150.0, H - 140.0))
+	lb.size = Vector2(300, 46)
+	# 底部入口的说明统一放在卡组上方，避免被抽卡/强化按钮遮住
+	lb.position = Vector2((W - 300.0) * 0.5, 640.0)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lb.add_theme_font_override("font", FONT)
 	lb.add_theme_font_size_override("font_size", 20)
-	lb.add_theme_color_override("font_color", Color(0.22, 0.16, 0.10))
-	lb.add_theme_color_override("font_outline_color", Color(0.97, 0.94, 0.86, 0.95))
+	lb.add_theme_color_override("font_color", Color(0.98, 0.95, 0.86))
+	lb.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.06, 0.95))
 	lb.add_theme_constant_override("outline_size", 7)
 	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lb.z_index = 80
@@ -3865,6 +3863,8 @@ func _schedule_l1_soft_hints() -> void:
 func _maybe_l1_soft_str() -> void:
 	if int(LevelState.current_level) != 1:
 		return
+	await get_tree().create_timer(3.0).timeout
+	if _run_over: return
 	_soft_hint(_str_tile, "花文钱提升本局属性", "l1_soft_str")
 
 func _l1_tutorial(key: String, target: Node, text: String, cb: Callable) -> void:
