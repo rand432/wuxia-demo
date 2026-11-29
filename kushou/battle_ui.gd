@@ -1975,7 +1975,7 @@ func _curio_skill_cd_mul() -> float:
 
 # 镇魂铃：奇遇刷新间隔
 func _q_interval() -> float:
-	var base := Q_TICK
+	var base := Q_FIRST if _q_seen <= 0 else Q_TICK
 	if _curio_id == "zhenhunling":
 		if _curio_lv >= 4:
 			base = Q_TICK / 1.40
@@ -9370,7 +9370,8 @@ func _devour_keep(n: int) -> void:
 #   接受后才开始计时 / 布置战场；**战斗中途不能放弃**
 #   待接或进行中不储存下一条，结束/放弃后重新计时。
 # ============================================================
-const Q_TICK := 300.0             # 奇遇每 180 秒一次（旧版 75s，按新节奏拉长）
+const Q_TICK := 180.0             # 奇遇常规间隔；首个提前到 75s，避免短关看不到
+const Q_FIRST := 75.0
 const Q_TIER_CN := ["简单", "普通", "困难", "特殊"]
 const Q_TIER_W := [[45.0, 55.0, 0.0, 0.0], [20.0, 50.0, 30.0, 0.0], [10.0, 35.0, 40.0, 15.0]]
 const Q_TIER_COL := [Color(0.40, 0.46, 0.34), Color(0.40, 0.36, 0.24), Color(0.52, 0.30, 0.16), Color(0.52, 0.18, 0.16)]
@@ -9402,6 +9403,7 @@ const QUEST_POOL := [
 var _q_offer: Dictionary = {}     # 掷到、等玩家点开看的那一条
 var _q_cur: Dictionary = {}       # 已接受、正在做的那一条（同时只有一条）
 var _q_t := 0.0
+var _q_seen := 0
 var _q_done := 0
 var _q_giveup := 0
 var _q_fail := 0
@@ -9846,6 +9848,7 @@ func _q_tick(dt: float) -> void:
 		if _q_t >= _q_interval():
 			_q_t = 0.0
 			_q_roll()
+			_q_seen += 1
 	else:
 		_q_t = 0.0
 	if _q_cur.is_empty():

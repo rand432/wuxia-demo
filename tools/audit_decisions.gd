@@ -35,7 +35,9 @@ func _process(_dt: float) -> bool:
 	b._on_wave_clear(7)
 	_check("清波不再送宝物", b._trea_charge == before_clear)
 	# 奇遇低频
-	_check("奇遇基础间隔 300s", is_equal_approx(b._q_interval(), 300.0))
+	_check("奇遇首次 75s", is_equal_approx(b._q_interval(), 75.0))
+	b._q_seen = 1
+	_check("奇遇常规 180s", is_equal_approx(b._q_interval(), 180.0))
 	# 暂停一致性
 	b._crystal = 999
 	var clock0: float = b._wave_clock
