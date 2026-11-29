@@ -117,6 +117,22 @@ func _ready() -> void:
 		get_tree().quit(0)
 		return
 
+	if action == "gesture":
+		var core = node._core
+		core.hero_pos = Vector2(352, 576)
+		for i in 2:
+			var f: Dictionary = core._spawn_foe("normal", 1.0, 1.0)
+			f["x"] = 300.0 + i * 110.0
+			f["y"] = 520.0
+			f["hp"] = 5000.0
+			f["hp_max"] = 5000.0
+			f["still"] = true
+		core._hero_cd = 0.0
+		core.tap_at(Vector2(460, 520), Vector2(260, 520))
+		await _wait(140)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
 	if action == "l1hint":
 		await _wait(1200)
 		await _capture(vp, out_path)
