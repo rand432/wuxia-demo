@@ -12,6 +12,10 @@ var warm := 4.0
 var run_seed := 20261116
 var level := 6
 var blade_count := 1
+var sync_casts := false
+var native_window := false
+var next_sync_cast := 0.0
+var synchronized_casts := 0
 var t := 0.0
 var samples: Array[float] = []
 var first_samples: Array[float] = []
@@ -49,14 +53,20 @@ func _ready() -> void:
 		if arg.begins_with("--seed="): run_seed = int(arg.get_slice("=", 1))
 		if arg.begins_with("--level="): level = clampi(int(arg.get_slice("=", 1)), 5, 10)
 		if arg.begins_with("--blades="): blade_count = clampi(int(arg.get_slice("=", 1)), 1, 24)
+		if arg == "--sync-casts": sync_casts = true
+		if arg == "--native-window": native_window = true
 	process_mode = PROCESS_MODE_ALWAYS
 	seed(run_seed)
 	LS.ensure_loaded()
 	LS.current_level = level
 	GS.ensure_loaded()
+	_spawn_battle.call_deferred()
+
+func _spawn_battle() -> void:
 	var t0 := Time.get_ticks_usec()
 	b = BATTLE.instantiate()
-	add_child(b)
+	var battle_parent: Node = get_tree().root if native_window else self
+	battle_parent.add_child(b)
 	load_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 	if b._tut != null:
 		b._tut.cancel()
@@ -72,6 +82,7 @@ func _ready() -> void:
 		b._core.hero["hp"] = 1000000.0
 	if scenario == "skill_swarm":
 		_prepare_skill_swarm()
+		next_sync_cast = warm + 1.0
 	print("[PERF] start scenario=" + scenario + " project=" + OS.get_user_data_dir())
 
 func _process(dt: float) -> void:
@@ -99,12 +110,23 @@ func _process(dt: float) -> void:
 	peak_fx_live = maxi(peak_fx_live, b._frame_fx_live)
 	peak_fx_pool = maxi(peak_fx_pool, b._frame_fx_pool.size())
 	if scenario == "skill_swarm":
+		if sync_casts and t >= next_sync_cast:
+			next_sync_cast += 8.0
+			synchronized_casts += 1
+			for skill: Dictionary in b._skills:
+				skill["cd_t"] = 0.0
+			b._mp = float(b._mp_max)
 		var blades: int = b._fx_front.skill_blades.size()
 		var bursts: int = b._fx_front.skill_bursts.size()
 		peak_skill_blades = maxi(peak_skill_blades, blades)
 		peak_skill_bursts = maxi(peak_skill_bursts, bursts)
-		if blades > 0:
-			var other_skill := b._hero_token._ram_roll >= 0.0
+		var visible_blade := false
+		for blade: Dictionary in b._fx_front.skill_blades:
+			if float(blade["age"]) >= 0.0:
+				visible_blade = true
+				break
+		if visible_blade:
+			var other_skill: bool = b._hero_token._ram_roll >= 0.0
 			for burst: Dictionary in b._fx_front.skill_bursts:
 				if float(burst["age"]) >= 0.0 and int(burst["row"]) != BattleArt.SkillFrame.BLADE_IMPACT:
 					other_skill = true
@@ -185,5 +207,5 @@ func _report() -> void:
 	print("[PERF] peak_live=%d peak_nodes=%d peak_fx_live=%d peak_fx_pool=%d core_wave=%d kills=%d" % [
 		peak_live, peak_nodes, peak_fx_live, peak_fx_pool, int(b._core.wave), int(b._kills)])
 	if scenario == "skill_swarm":
-		print("[PERF] level=%d configured_blades=%d peak_skill_blades=%d peak_skill_bursts=%d mixed_skill_frames=%d" % [
-			level, blade_count, peak_skill_blades, peak_skill_bursts, mixed_skill_frames])
+		print("[PERF] level=%d configured_blades=%d peak_skill_blades=%d peak_skill_bursts=%d mixed_skill_frames=%d synchronized_casts=%d" % [
+			level, blade_count, peak_skill_blades, peak_skill_bursts, mixed_skill_frames, synchronized_casts])
