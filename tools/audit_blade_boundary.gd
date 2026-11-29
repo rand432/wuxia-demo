@@ -110,11 +110,13 @@ func _run() -> void:
 	b._feiren_line(c.hero_pos, Vector2.UP, 100.0, 1, true, 1.0)
 	var return_blade: Dictionary = b._fx_front.skill_blades.back()
 	assert(return_blade["leg"] < return_blade["duration"] and return_blade["target"].y < return_blade["origin"].y)
-	assert(return_blade["age"] < 0.0 and b._fx_front.skill_bursts.size() == 1)
+	assert(return_blade["age"] < 0.0 and b._fx_front.skill_bursts.size() == 2)
 	assert(b._fx_front.skill_bursts[0]["age"] < return_blade["age"])
+	assert(b._fx_front.skill_bursts[1]["age"] < b._fx_front.skill_bursts[0]["age"])
+	assert(b._fx_front.skill_bursts[1]["tint"] != b._fx_front.skill_bursts[0]["tint"])
 	b._fx_front._process(0.28)
 	assert(return_blade["age"] > return_blade["leg"] and return_blade["age"] < return_blade["duration"])
-	b._fx_front._process(0.24)
+	b._fx_front._process(0.40)
 	assert(b._fx_front.skill_blades.is_empty() and b._fx_front.skill_bursts.is_empty())
 	b._anc_mod["qingluan"] = {"knife": 23}
 	lines = b.lines
@@ -125,5 +127,40 @@ func _run() -> void:
 	assert(b._fx_front.skill_blades.is_empty() and b._fx_front.skill_bursts.is_empty())
 	b.queue_free()
 	await process_frame
+	await _audit_family_presentation()
 	print("PASS: blade outbound/return settle once; callback boundaries and removed targets; multi-knife epoch/cost; boss revive preserved")
 	Audio.quit_cleanly()
+
+func _audit_family_presentation() -> void:
+	var b = _battle()
+	var c = b._core
+	GS.stars["qingluan"] = 5
+	b._grant_ancestor("qingluan")
+	_foe(c, 68.0, 100000.0)
+	_foe(c, 144.0, 100000.0)
+	b._cast_feiren(1.2)
+	assert(b._fx_front.skill_blades.size() == 1 and b._fx_front.skill_bursts.size() == 1)
+	assert(b._fx_front.skill_blades[0]["power"] == 0.0)
+	for tier in range(6):
+		for index in range(3):
+			b._add_card("qingluan_t%d_%d" % [tier, index])
+		if tier not in [0, 1, 3, 5]:
+			continue
+		b._fx_front.clear_skill_actions()
+		b._cast_feiren(1.2)
+		var visible: Array = b._fx_front.skill_blades
+		var bursts: Array = b._fx_front.skill_bursts
+		assert(visible.size() == (2 if tier >= 3 else 1))
+		assert(visible[0]["power"] > 0.0 and bursts[0]["rect"].size.x > 82.0)
+		if tier == 1:
+			assert(visible[0]["pierces"] and bursts.size() == 2)
+			assert(bursts[0]["age"] > bursts[1]["age"] and bursts[0]["rect"].position != bursts[1]["rect"].position)
+		if tier == 3:
+			assert(visible[0]["target"] != visible[1]["target"])
+		if tier == 5:
+			assert(visible[0]["duration"] > visible[0]["leg"])
+			assert(bursts.any(func(mark): return mark["tint"] != Color.WHITE))
+	GS.stars.erase("qingluan")
+	b.queue_free()
+	await process_frame
+	print("PASS: real family combos increase blade power, mark consecutive hits, split launch and highlight return")

@@ -134,6 +134,7 @@ signal wood_expired(foe: Dictionary)
 signal cold_expired(foe: Dictionary)
 signal paper_blocked(pos: Vector2)                # 奇物·纸人替身挡下延迟技
 signal hero_attack()
+signal hero_air_swing(direction: Vector2)
 signal foe_windup(foe: Dictionary, target: Vector2, seconds: float)
 signal foe_attack(foe: Dictionary, target: Vector2)
 signal foe_missed(foe: Dictionary)
@@ -439,6 +440,7 @@ const HERO_DODGE := 0.0            # v6：闪避下线，恒 0（留个手柄，
 const HERO_WINDUP := 0.18
 var _hero_pending: Dictionary = {}
 var _hero_pending_t := -1.0
+var _next_air_swing := 0.0
 var _t := 0.0
 var _floats: Array = []
 var _hero_hit_flash := 0.0
@@ -1066,19 +1068,11 @@ func _process(delta: float) -> void:
 	#   上一步把宠物的仇恨范围也收到 90，它就只跟着主人站位、几乎不出手了（太被动）。
 	#   现在改成**跟随主角的目标**：主人打谁它打谁——主人等怪过来，它就在旁边一起咬。
 	# 出手：只在**够得着**的时候打（不再隔着半屏砍）；开场等待期间也不出手
-	if intro_wait <= 0.0 and _hero_cd <= 0.0 and _hero_pending_t <= 0.0 and not target.is_empty() and hero_pos.distance_to(tpos) <= HERO_REACH + 10.0:
-		var tgt := target
-		if true:
-			# 出手间隔吃"攻速提升"（技能）
-			# v14a 连杀卡：连杀每 10 层 → 攻速 +5%（上限 +50%）
-			_hero_cd = hero_attack_interval()
-			_hero_pending = tgt
-			# 高攻速缩短起手；否则0.12秒的新一刀会反复覆盖0.18秒的待命中刀。
-			_hero_pending_t = minf(HERO_WINDUP, _hero_cd * HERO_WINDUP / HERO_ATTACK_TIME)
-			hero_attack.emit()
-			if not running or frame_epoch != _enemy_attack_epoch:
-				queue_redraw()
-				return
+	if _hero_attack_ready() and not target.is_empty() and _in_hero_reach(target):
+		_start_hero_swing(target)
+		if not running or frame_epoch != _enemy_attack_epoch:
+			queue_redraw()
+			return
 	# 怪：往下走 / 贴上来打
 	# 连杀计时：1.4 秒内没有新击杀就归零
 	if _combo_t > 0.0:
@@ -2091,7 +2085,7 @@ func foe_at(p: Vector2) -> Dictionary:
 			best = f
 	return best
 
-# 战场被点（p ＝ 战场局部坐标）：双击＝取消；点到怪＝集火；否则＝走过去
+# 驻点玩法中，战场点击可出手，命中遵循正常普攻射程和冷却。
 func tap_at(p: Vector2) -> void:
 	if not running or intro_wait > 0.0:
 		return
@@ -2099,14 +2093,37 @@ func tap_at(p: Vector2) -> void:
 	var dbl := (now - _tap_t) < 0.30 and p.distance_to(_tap_last) < 96.0
 	_tap_t = now
 	_tap_last = p
+	var f := foe_at(p)
+	if station_mode:
+		if not f.is_empty() and not is_same(_order_foe, f):
+			order_focus(f, false)
+		elif f.is_empty() and dbl:
+			clear_order()
+		if _hero_attack_ready():
+			var target := _order_target()
+			if not target.is_empty() and _in_hero_reach(target):
+				_start_hero_swing(target)
+			elif _t >= _next_air_swing:
+				_next_air_swing = _t + 0.32
+				hero_air_swing.emit(hero_pos.direction_to(p))
+		return
 	if dbl:
 		clear_order()
 		return
-	var f := foe_at(p)
 	if not f.is_empty():
 		order_focus(f)
 	else:
 		order_move(p)
+
+func _hero_attack_ready() -> bool:
+	return running and intro_wait <= 0.0 and _hero_cd <= 0.0 and _hero_pending_t <= 0.0
+
+func _start_hero_swing(target: Dictionary) -> void:
+	_hero_cd = hero_attack_interval()
+	_hero_pending = target
+	# 高攻速缩短起手，避免下一刀覆盖待命中的上一刀。
+	_hero_pending_t = minf(HERO_WINDUP, _hero_cd * HERO_WINDUP / HERO_ATTACK_TIME)
+	hero_attack.emit()
 
 func order_move(p: Vector2, input_sound := true) -> void:
 	if station_mode:
@@ -2175,7 +2192,7 @@ func _order_target() -> Dictionary:
 
 # 点战场下指令（弹窗开着时点击被弹窗吃掉，这里收不到）
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
+	if is_processing() and e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			tap_at(mb.position)

@@ -1233,6 +1233,7 @@ func _build_field() -> void:
 	_core.guard_broken.connect(func() -> void: _q_fail_kind("guard"))
 	_core.champion_down.connect(func() -> void: _q_done_kind("champion"))
 	_core.hero_attack.connect(_on_hero_attack)
+	_core.hero_air_swing.connect(_on_hero_air_swing)
 	_core.foe_attack.connect(_on_foe_attack)
 	_core.foe_missed.connect(_on_foe_missed)
 	_core.foe_windup.connect(_on_foe_windup)
@@ -6401,6 +6402,19 @@ class CombinedIcon extends Control:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			pressed.emit()
 
+func _on_hero_air_swing(direction: Vector2) -> void:
+	if _run_over or _tutorial_paused or _blocking_panel_open() or _hero_token == null:
+		return
+	var facing := direction if direction != Vector2.ZERO else Vector2.UP
+	_hero_token.play_attack(facing)
+	var origin: Vector2 = _hero_token.position - Vector2(0, 38)
+	var tip := origin + facing * 48.0
+	if _frame_fx_art != null:
+		_spawn_frame_burst(0, tip, 0.72, 0.16, facing.angle())
+	elif _fx_back != null:
+		_fx_back.spawn_swing(origin - FIELD_POS, tip - FIELD_POS, _hero_token.radius, 0.0)
+	Aud.sfx("swish", -15.0, 1.15, 180)
+
 func _play_attack_fx() -> void:
 	if _core == null or _fx_back == null or _hero_token == null:
 		return
@@ -8655,12 +8669,21 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 	var n := mini(pierce, hits.size())
 	var dealt := []
 	var killed := []
+	var outward := PackedVector2Array()
+	var return_hits := PackedVector2Array()
+	var visible_count := int(_blade_ctx.get("visible", 1))
+	# 大扇面保留所有可见刀身，命中火花优先跟随中央刀路，避免盖住怪物动作。
+	var knife_index := int(_blade_ctx.get("k", -1))
+	var knife_count := int(_blade_ctx.get("knives", 1))
+	var show_contacts := present and _fx_front != null and (knife_index < 0 or absf(float(knife_index) - float(knife_count - 1) * 0.5) <= 1.5)
 	for i in n:
 		var f: Dictionary = (hits[i] as Dictionary)["f"]
 		if not _core.foes.has(f) or float(f.get("hp", 0.0)) <= 0.0 or bool(f.get("_death_settled", false)) or float(f.get("dying", 0.0)) > 0.0:
 			continue
 		var _hp_before := float(f.get("hp", 0.0))
 		_core._apply_dmg(f, base, "物理")
+		if show_contacts and outward.size() < 2:
+			outward.append(Vector2(float(f["x"]), float(f["y"]) - 33.0))
 		dealt.append({"tid": int(f.get("_tid", -1)), "dmg": _hp_before - float(f.get("hp", 0.0))})
 		if float(f.get("hp", 0.0)) <= 0.0:
 			_core._kill_foe(f)
@@ -8682,6 +8705,8 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 				continue
 			var _hp2 := float(f2.get("hp", 0.0))
 			_core._apply_dmg(f2, base * vmul, "物理")
+			if show_contacts and return_hits.size() < 2:
+				return_hits.append(Vector2(float(f2["x"]), float(f2["y"]) - 33.0))
 			back_dealt.append({"tid": int(f2.get("_tid", -1)), "dmg": _hp2 - float(f2.get("hp", 0.0))})
 			if float(f2.get("hp", 0.0)) <= 0.0:
 				_core._kill_foe(f2)
@@ -8692,12 +8717,11 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 		var reach := minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN
 		var hand := Vector2(-19.0 if _skill_pose_direction.x < 0.0 else 19.0, -46.0)
 		var launch := origin + hand
-		var hit_pos := Vector2.INF
-		if n > 0:
-			var last: Dictionary = hits[n - 1]["f"]
-			hit_pos = Vector2(float(last["x"]), float(last["y"]) - 33.0)
 		var tip := origin + d * reach - Vector2(0.0, 39.0)
-		var show_blade: Callable = _fx_front.spawn_skill_blade.bind(launch, tip, volley and n > 0, hit_pos)
+		var upgrades: Dictionary = _anc_mod.get("qingluan", {})
+		var power := clampf(float(upgrades.get("dmg_pct", 0.0)) / 55.0, 0.0, 1.0)
+		var show_blade: Callable = _fx_front.spawn_skill_blade.bind(launch, tip, volley and n > 0,
+			outward, return_hits, pierce > 1, visible_count > 1, power)
 		if _collect_feiren_presentation:
 			_staged_feiren_launches.append(show_blade)
 		else:
