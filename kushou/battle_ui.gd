@@ -34,6 +34,10 @@ var _invocation_portrait: PortraitMotion
 var _skill_pose_direction := Vector2.ZERO
 var _collect_feiren_presentation := false
 var _staged_feiren_launches: Array[Callable] = []
+var _blade_trace_enabled := false
+var _blade_ctx: Dictionary = {}
+var _blade_trace: Array = []
+var _blade_timing: Array = []
 var _entry_art: Dictionary = {}
 var _entry_cards_ready := false
 var _god_portraits: Dictionary = {}
@@ -3153,6 +3157,8 @@ func _schedule_tick(dt: float) -> void:
 	_grant_treasure_milestones(w)
 	if not _wave_issued.has(w) and _core.wave_spawn_complete():
 		_wave_issued[w] = true
+		# 回潮重刷的定额实际投放完成后，才恢复该波的清波资格。
+		_withdrawn_waves.erase(w)
 	# 已排定刷完的波，场上清零才结算清波奖励（每波一次，与换波解耦）。
 	for k in _wave_issued.keys():
 		var i := int(k)
@@ -7983,6 +7989,8 @@ func _backwash() -> void:
 		var wi := int(k)
 		if not _wave_settled.has(wi) and _core.wave_alive(wi, 1) > 0:
 			_withdrawn_waves[wi] = true
+		if wi >= nw:
+			_wave_issued.erase(wi)
 	_core.foes.clear()
 	_core.clear_enemy_attacks()
 	_wave_clock = 0.0
@@ -8613,12 +8621,14 @@ func _cast_feiren(mul: float) -> void:
 			return
 		var ang := dir.angle() + (float(k) - float(knives - 1) * 0.5) * 0.16
 		var present := k >= first_visible and k < first_visible + visible_knives
+		_blade_ctx = {"cast": _blade_trace.size(), "k": k, "knives": knives, "visible": visible_knives}
 		_feiren_line(hp0, Vector2(cos(ang), sin(ang)), base, pierce, volley, vmul, present)
 		if not _skill_batch_active(epoch):
 			return
 	Aud.sfx("slash_light", -8.0)
 
 func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley: bool, vmul: float, present := true) -> void:
+	var _t0 := Time.get_ticks_usec()
 	if _core == null:
 		return
 	var epoch: int = _core._enemy_attack_epoch
@@ -8636,17 +8646,30 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 		if absf(rel.cross(d)) > FEIREN_HALF_W:
 			continue
 		hits.append({"f": f, "t": t})
+	var _t_scan := Time.get_ticks_usec()
 	hits.sort_custom(func(a, b) -> bool: return float(a["t"]) < float(b["t"]))
+	var _t_sort := Time.get_ticks_usec()
+	var pre_targets := []
+	for h in hits:
+		pre_targets.append(int((h["f"] as Dictionary).get("_tid", -1)))
 	var n := mini(pierce, hits.size())
+	var dealt := []
+	var killed := []
 	for i in n:
 		var f: Dictionary = (hits[i] as Dictionary)["f"]
 		if not _core.foes.has(f) or float(f.get("hp", 0.0)) <= 0.0 or bool(f.get("_death_settled", false)) or float(f.get("dying", 0.0)) > 0.0:
 			continue
+		var _hp_before := float(f.get("hp", 0.0))
 		_core._apply_dmg(f, base, "物理")
+		dealt.append({"tid": int(f.get("_tid", -1)), "dmg": _hp_before - float(f.get("hp", 0.0))})
 		if float(f.get("hp", 0.0)) <= 0.0:
 			_core._kill_foe(f)
+			killed.append(int(f.get("_tid", -1)))
 		if not _skill_batch_active(epoch):
 			return
+	var _t_dmg := Time.get_ticks_usec()
+	var back_dealt := []
+	var back_killed := []
 	if volley and n > 0:
 		if _wanren:
 			_wanren_volleys += 1
@@ -8657,9 +8680,12 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 			var f2: Dictionary = (hits[i] as Dictionary)["f"]
 			if not _core.foes.has(f2) or float(f2.get("hp", 0.0)) <= 0.0 or bool(f2.get("_death_settled", false)) or float(f2.get("dying", 0.0)) > 0.0:
 				continue
+			var _hp2 := float(f2.get("hp", 0.0))
 			_core._apply_dmg(f2, base * vmul, "物理")
+			back_dealt.append({"tid": int(f2.get("_tid", -1)), "dmg": _hp2 - float(f2.get("hp", 0.0))})
 			if float(f2.get("hp", 0.0)) <= 0.0:
 				_core._kill_foe(f2)
+				back_killed.append(int(f2.get("_tid", -1)))
 			if not _skill_batch_active(epoch):
 				return
 	if present and _fx_front != null:
@@ -8676,6 +8702,10 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 			_staged_feiren_launches.append(show_blade)
 		else:
 			show_blade.call()
+	var _t_end := Time.get_ticks_usec()
+	if _blade_trace_enabled:
+		_blade_trace.append({"k": int(_blade_ctx.get("k", -1)), "knives": int(_blade_ctx.get("knives", 1)), "visible": int(_blade_ctx.get("visible", 1)), "present": present, "pre": pre_targets, "n": n, "dealt": dealt, "killed": killed, "back_dealt": back_dealt, "back_killed": back_killed, "reach": (minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN) if present and _fx_front != null else 0.0})
+		_blade_timing.append({"cand_ms": float(_t_scan-_t0)/1000.0, "sort_ms": float(_t_sort-_t_scan)/1000.0, "dmg_ms": float(_t_dmg-_t_sort)/1000.0, "vis_ms": float(_t_end-_t_dmg)/1000.0, "total_ms": float(_t_end-_t0)/1000.0})
 
 func _release_feiren_visuals(launches: Array[Callable], epoch: int) -> void:
 	if not _skill_batch_active(epoch):

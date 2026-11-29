@@ -64,6 +64,7 @@ $names += 'continuous'
 $names += 'decisions'
 $names += 'station'
 $names += 'merge_fx'
+$names += 'blade_trace'
 if ($Only.Count -gt 0) { $names = $Only }
 $results = @()
 foreach ($name in $names) {

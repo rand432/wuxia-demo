@@ -1,0 +1,1534 @@
+{
+  "avg_ms": 0.326873015873016,
+  "blade_count": 63,
+  "max_ms": 5.362,
+  "scenarios": [
+    {
+      "blades": 1,
+      "cd": 0.0,
+      "foes": 0,
+      "label": "empty",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [],
+      "traces": []
+    },
+    {
+      "blades": 1,
+      "cd": 0.0,
+      "foes": 3,
+      "label": "one_blade",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [
+        {
+          "cand_ms": 0.01,
+          "dmg_ms": 5.326,
+          "sort_ms": 0.003,
+          "total_ms": 5.362,
+          "vis_ms": 0.023
+        }
+      ],
+      "traces": [
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 18.61585,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            }
+          ],
+          "k": 0,
+          "killed": [
+            -1,
+            -1,
+            -1
+          ],
+          "knives": 1,
+          "n": 3,
+          "pre": [
+            -1,
+            -1,
+            -1
+          ],
+          "present": true,
+          "reach": 312.0,
+          "visible": 1
+        }
+      ]
+    },
+    {
+      "blades": 12,
+      "cd": 0.0,
+      "foes": 8,
+      "label": "twelve",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [
+        {
+          "cand_ms": 0.008,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.019,
+          "vis_ms": 0.01
+        },
+        {
+          "cand_ms": 0.007,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.012,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.006,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.01,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.006,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.01,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.006,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.01,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.011,
+          "dmg_ms": 2.237,
+          "sort_ms": 0.006,
+          "total_ms": 2.272,
+          "vis_ms": 0.018
+        },
+        {
+          "cand_ms": 0.011,
+          "dmg_ms": 2.646,
+          "sort_ms": 0.005,
+          "total_ms": 2.684,
+          "vis_ms": 0.022
+        },
+        {
+          "cand_ms": 0.008,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.002,
+          "total_ms": 0.016,
+          "vis_ms": 0.005
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.009,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.009,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.008,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.067,
+          "vis_ms": 0.062
+        }
+      ],
+      "traces": [
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 0,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 1,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 2,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 3,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 4,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            }
+          ],
+          "k": 5,
+          "killed": [
+            -1,
+            -1,
+            -1
+          ],
+          "knives": 12,
+          "n": 3,
+          "pre": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "present": true,
+          "reach": 221.437088012695,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            }
+          ],
+          "k": 6,
+          "killed": [
+            -1,
+            -1,
+            -1
+          ],
+          "knives": 12,
+          "n": 3,
+          "pre": [
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "present": true,
+          "reach": 311.149261474609,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 7,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 8,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 9,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 10,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 11,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        }
+      ]
+    },
+    {
+      "blades": 24,
+      "cd": 0.0,
+      "foes": 6,
+      "label": "twentyfour",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [
+        {
+          "cand_ms": 0.006,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.008,
+          "vis_ms": 0.0
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.006,
+          "vis_ms": 0.001
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.007,
+          "vis_ms": 0.001
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.006,
+          "vis_ms": 0.0
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.006,
+          "vis_ms": 0.0
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.006,
+          "vis_ms": 0.0
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.013,
+          "vis_ms": 0.007
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.011,
+          "vis_ms": 0.005
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.009,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.01,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.0,
+          "total_ms": 0.009,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.008,
+          "dmg_ms": 2.928,
+          "sort_ms": 0.005,
+          "total_ms": 2.958,
+          "vis_ms": 0.017
+        },
+        {
+          "cand_ms": 0.008,
+          "dmg_ms": 2.825,
+          "sort_ms": 0.003,
+          "total_ms": 2.851,
+          "vis_ms": 0.015
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.009,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.008,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.007,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.007,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.007,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.0,
+          "total_ms": 0.004,
+          "vis_ms": 0.001
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.004,
+          "vis_ms": 0.001
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.004,
+          "vis_ms": 0.001
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.0,
+          "total_ms": 0.004,
+          "vis_ms": 0.001
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.0,
+          "total_ms": 0.004,
+          "vis_ms": 0.001
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.003,
+          "vis_ms": 0.0
+        }
+      ],
+      "traces": [
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 0,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 1,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 2,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 3,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 4,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 5,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 6,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 7,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 8,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 9,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 10,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 18.61585,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            }
+          ],
+          "k": 11,
+          "killed": [
+            -1,
+            -1,
+            -1
+          ],
+          "knives": 24,
+          "n": 3,
+          "pre": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "present": true,
+          "reach": 241.373123168945,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 18.61585,
+              "tid": -1
+            }
+          ],
+          "k": 12,
+          "killed": [
+            -1,
+            -1,
+            -1
+          ],
+          "knives": 24,
+          "n": 3,
+          "pre": [
+            -1,
+            -1,
+            -1
+          ],
+          "present": true,
+          "reach": 360.989349365234,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 13,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 14,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 15,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 16,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 17,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 18,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 19,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 20,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 21,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 22,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 23,
+          "killed": [],
+          "knives": 24,
+          "n": 0,
+          "pre": [],
+          "present": false,
+          "reach": 0.0,
+          "visible": 12
+        }
+      ]
+    },
+    {
+      "blades": 1,
+      "cd": 0.0,
+      "foes": 2,
+      "label": "equal",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 1.41,
+          "sort_ms": 0.002,
+          "total_ms": 1.431,
+          "vis_ms": 0.014
+        }
+      ],
+      "traces": [
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 33.847,
+              "tid": -1
+            },
+            {
+              "dmg": 33.847,
+              "tid": -1
+            }
+          ],
+          "k": 0,
+          "killed": [
+            -1,
+            -1
+          ],
+          "knives": 1,
+          "n": 2,
+          "pre": [
+            -1,
+            -1
+          ],
+          "present": true,
+          "reach": 222.0,
+          "visible": 1
+        }
+      ]
+    },
+    {
+      "blades": 1,
+      "cd": 0.0,
+      "foes": 1,
+      "label": "shield",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.727,
+          "sort_ms": 0.0,
+          "total_ms": 1.527,
+          "vis_ms": 0.796
+        }
+      ],
+      "traces": [
+        {
+          "back_dealt": [
+            {
+              "dmg": 0.550000000000182,
+              "tid": -1
+            }
+          ],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 0.550000000000182,
+              "tid": -1
+            }
+          ],
+          "k": 0,
+          "killed": [],
+          "knives": 1,
+          "n": 1,
+          "pre": [
+            -1
+          ],
+          "present": true,
+          "reach": 222.0,
+          "visible": 1
+        }
+      ]
+    },
+    {
+      "blades": 12,
+      "cd": 0.0,
+      "foes": 1,
+      "label": "boss_revive",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.002,
+          "sort_ms": 0.001,
+          "total_ms": 0.021,
+          "vis_ms": 0.014
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.014,
+          "vis_ms": 0.008
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.013,
+          "vis_ms": 0.008
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.013,
+          "vis_ms": 0.008
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.011,
+          "vis_ms": 0.006
+        },
+        {
+          "cand_ms": 0.005,
+          "dmg_ms": 0.059,
+          "sort_ms": 0.001,
+          "total_ms": 0.122,
+          "vis_ms": 0.057
+        },
+        {
+          "cand_ms": 0.006,
+          "dmg_ms": 0.045,
+          "sort_ms": 0.001,
+          "total_ms": 0.105,
+          "vis_ms": 0.053
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.013,
+          "vis_ms": 0.007
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.012,
+          "vis_ms": 0.007
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.011,
+          "vis_ms": 0.006
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.011,
+          "vis_ms": 0.006
+        },
+        {
+          "cand_ms": 0.004,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.01,
+          "vis_ms": 0.005
+        }
+      ],
+      "traces": [
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 0,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 1,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 2,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 3,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 4,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [
+            {
+              "dmg": 1.0,
+              "tid": -1
+            }
+          ],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 1.0,
+              "tid": -1
+            }
+          ],
+          "k": 5,
+          "killed": [],
+          "knives": 12,
+          "n": 1,
+          "pre": [
+            -1
+          ],
+          "present": true,
+          "reach": 221.437088012695,
+          "visible": 12
+        },
+        {
+          "back_dealt": [
+            {
+              "dmg": 1.0,
+              "tid": -1
+            }
+          ],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 1.0,
+              "tid": -1
+            }
+          ],
+          "k": 6,
+          "killed": [],
+          "knives": 12,
+          "n": 1,
+          "pre": [
+            -1
+          ],
+          "present": true,
+          "reach": 221.437103271484,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 7,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 8,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 9,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 10,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 11,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        }
+      ]
+    },
+    {
+      "blades": 12,
+      "cd": 0.0,
+      "foes": 1,
+      "label": "kill_skip",
+      "mp_after": 1000.0,
+      "mp_before": 1000.0,
+      "timing": [
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.011,
+          "vis_ms": 0.007
+        },
+        {
+          "cand_ms": 0.003,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.007,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.007,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.006,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.006,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.744,
+          "sort_ms": 0.0,
+          "total_ms": 0.758,
+          "vis_ms": 0.012
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.001,
+          "total_ms": 0.008,
+          "vis_ms": 0.004
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.006,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.001,
+          "dmg_ms": 0.0,
+          "sort_ms": 0.001,
+          "total_ms": 0.005,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.001,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.005,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.002,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.006,
+          "vis_ms": 0.003
+        },
+        {
+          "cand_ms": 0.001,
+          "dmg_ms": 0.001,
+          "sort_ms": 0.0,
+          "total_ms": 0.005,
+          "vis_ms": 0.003
+        }
+      ],
+      "traces": [
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 0,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 1,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 2,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 3,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 4,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [
+            {
+              "dmg": 33.98,
+              "tid": -1
+            }
+          ],
+          "k": 5,
+          "killed": [
+            -1
+          ],
+          "knives": 12,
+          "n": 1,
+          "pre": [
+            -1
+          ],
+          "present": true,
+          "reach": 221.437088012695,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 6,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 7,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 8,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 9,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 10,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        },
+        {
+          "back_dealt": [],
+          "back_killed": [],
+          "dealt": [],
+          "k": 11,
+          "killed": [],
+          "knives": 12,
+          "n": 0,
+          "pre": [],
+          "present": true,
+          "reach": 780.0,
+          "visible": 12
+        }
+      ]
+    }
+  ]
+}
