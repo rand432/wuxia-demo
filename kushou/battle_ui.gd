@@ -2473,7 +2473,7 @@ func _tile(x: float, y: float, s: float, kind: String, label: String, hot: bool)
 			"market": _open_bm()
 			"treasure": _on_trea_tile()
 			"mate": _on_mate_tile()
-			"skill": _on_str_tile()
+			"skill": _on_str_main()
 			_: _toast(label)
 	t.pressed.connect(hit)
 	_lower_hud.add_child(t)
@@ -3075,6 +3075,7 @@ func _quit() -> void:
 	if MenuUI.navigate(self, "res://menu/main_home.tscn") == OK:
 		# 场景会延迟释放；离树后立即拒绝旧奖励和结算回调。
 		_run_over = true
+		_clear_merge_fx()
 		_reset_camera()
 		_clear_invocation_portrait()
 		_clear_field_flash()
@@ -3635,13 +3636,16 @@ func _save_result() -> Error:
 	_unrecorded_clear_level = 0
 	return SaveFile.commit()
 
-func _end_run(win: bool) -> void:
+func _clear_merge_fx() -> void:
 	for l in _merge_layers:
 		if is_instance_valid(l):
 			l.hide()
 			l.queue_free()
 	_merge_layers.clear()
 	_merge_pending.clear()
+
+func _end_run(win: bool) -> void:
+	_clear_merge_fx()
 	_hero_visual_offset = Vector2.ZERO
 	if _hero_dash_tween != null and _hero_dash_tween.is_valid():
 		_hero_dash_tween.kill()
@@ -3913,15 +3917,27 @@ func _str_cost() -> int:
 func _refresh_str_tile() -> void:
 	if _str_tile == null:
 		return
-	var cost := _str_cost()
-	var s := "待选进阶" if _str_pending else "Lv %d" % _str_lv   # 只显示等级，消耗在点击时提示
-	var hot := _str_pending or _wen >= cost
+	var s := "待选进阶"
+	var hot := _str_pending
+	if not _str_pending:
+		if _str_lv <= 0:
+			s = "Lv0"
+			hot = _wen >= _str_cost()
+		else:
+			var need := _str_batch_cost()
+			var diff := need - _wen
+			if diff <= 0:
+				s = "Lv%d·可批升" % _str_lv
+				hot = true
+			else:
+				s = "Lv%d 差%d" % [_str_lv, diff]
+				hot = false
 	if _str_tile.sub != s or _str_tile.hot != hot:
 		_str_tile.sub = s
 		_str_tile.hot = hot
 		_str_tile.queue_redraw()
 	if _str_batch_btn != null:
-		_str_batch_btn.visible = _str_tile.visible and _str_lv >= 1 and not _str_pending
+		_str_batch_btn.visible = false
 
 # 点［强化］：扣文钱升一级；正好到 10 的倍数就开三选一
 func _open_bm() -> void:
@@ -3929,6 +3945,17 @@ func _open_bm() -> void:
 		return
 	if _bm != null:
 		_bm.open_panel()
+
+func _on_str_main() -> void:
+	if _run_over:
+		return
+	if _str_pending:
+		_open_aug_pick()
+		return
+	if _str_lv <= 0:
+		_on_str_tile()
+		return
+	_open_str_menu()
 
 func _on_str_tile() -> void:
 	if _str_pending:
@@ -4055,9 +4082,12 @@ func _open_str_menu() -> void:
 		_str_menu_batch = _btn("", Rect2(304, 132, 252, 64), 20, Color(0.50, 0.33, 0.12), Color(1.0, 0.92, 0.68), func() -> void:
 			_str_batch_upgrade(), p)
 		var close := _btn("关闭", Rect2(240, 204, 100, 34), 18, Color(0.30, 0.26, 0.20), Color(0.92, 0.88, 0.78), _hide_str_menu, p)
-	_str_menu_info.text = "当前 Lv%d，升 1 级 %d 文；批升到下一节点 Lv%d 共 %d 文" % [_str_lv, _str_cost(), _str_next_node(), _str_batch_cost()]
+	var batch_cost := _str_batch_cost()
+	var short := batch_cost - _wen
+	_str_menu_info.text = "当前 Lv%d｜升 1 级 %d 文｜批升 Lv%d 共 %d 文｜还差 %d" % [_str_lv, _str_cost(), _str_next_node(), batch_cost, maxi(0, short)]
 	_str_menu_single.text = "升 1 级 · %d 文" % _str_cost()
-	_str_menu_batch.text = "批升 Lv%d · %d 文" % [_str_next_node(), _str_batch_cost()]
+	_str_menu_batch.text = "批升 Lv%d · %d 文" % [_str_next_node(), batch_cost]
+	_str_menu_batch.modulate = Color(1, 1, 1) if short <= 0 else Color(0.62, 0.62, 0.62)
 	_str_menu.visible = true
 	_str_menu.move_to_front()
 
@@ -5697,43 +5727,41 @@ func _check_sets() -> void:
 
 # 合成结算立即生效，演出按触发顺序播放。
 func _play_merge_fx(rec: Dictionary, ids: Array) -> void:
-	if _run_over or ids.is_empty():
+	if _run_over:
 		return
 	var result_art := str(rec.get("art", ""))
-	var source_art: Array[String] = []
+	var sources: Array[Dictionary] = []
 	for id in ids:
 		var card: Dictionary = _card_db.get(str(id), {})
-		source_art.append(str(card.get("art", result_art)))
-	_merge_pending.append({"result_art": result_art, "source_art": source_art})
+		sources.append({"art": str(card.get("art", result_art)), "quality": int(card.get("quality", 1))})
+	_merge_pending.append({"result_art": result_art, "quality": int(rec.get("quality", 1)), "sources": sources})
 	_start_next_merge_fx()
 
 func _start_next_merge_fx() -> void:
 	if _run_over or not _merge_layers.is_empty() or _merge_pending.is_empty():
 		return
 	var next: Dictionary = _merge_pending.pop_front()
-	var source_art: Array[String] = next["source_art"]
+	var sources: Array[Dictionary] = next["sources"]
 	var layer := Control.new()
 	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.z_index = 150
 	add_child(layer)
 	_merge_layers.append(layer)
-	var n := source_art.size()
+	var n := sources.size()
 	var tex := _draw_art(str(next["result_art"]))
+	var quality := int(next["quality"])
 	var center := Vector2(360, 470)
+	if n == 0:
+		_fly_to_totals(layer, tex, center, quality)
+		return
 	var gap := 160.0 if n <= 3 else 120.0
 	for i in n:
-		var t := TextureRect.new()
-		t.texture = _draw_art(source_art[i])
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		t.size = Vector2(92, 124)
+		var t := _merge_card(layer, _draw_art(str(sources[i]["art"])), int(sources[i]["quality"]))
 		t.pivot_offset = t.size * 0.5
 		t.position = center + Vector2((float(i) - float(n - 1) * 0.5) * gap, 0.0) - t.size * 0.5
 		t.modulate.a = 0.0
 		t.scale = Vector2.ONE * 0.86
-		layer.add_child(t)
 		var delay := float(i) * 0.05
 		var tw := layer.create_tween().set_parallel(true)
 		tw.tween_property(t, "modulate:a", 1.0, 0.12).set_delay(delay)
@@ -5743,18 +5771,33 @@ func _start_next_merge_fx() -> void:
 	# 汇聚完成后：合成一张，飞向「总计」
 	var tw2 := layer.create_tween()
 	tw2.tween_interval(0.58 + float(n - 1) * 0.05)
-	tw2.tween_callback(func() -> void: _fly_to_totals(layer, tex, center))
+	tw2.tween_callback(func() -> void: _fly_to_totals(layer, tex, center, quality))
 
-func _fly_to_totals(layer: Control, tex: Texture2D, from: Vector2) -> void:
-	var t := TextureRect.new()
-	t.texture = tex
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	t.size = Vector2(92, 124)
+func _merge_card(layer: Control, tex: Texture2D, quality: int) -> Panel:
+	var rim: Color = CardFrame.QC[clampi(quality - 1, 0, 4)]
+	var card := _panel(Rect2(0, 0, 92, 124), Color(0.88, 0.83, 0.72), 6, rim, 2, layer)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame := TextureRect.new()
+	frame.texture = CardFrame.tex_of(quality)
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.size = card.size
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(frame)
+	var art := TextureRect.new()
+	art.name = "Art"
+	art.texture = tex
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.position = Vector2(12, 17)
+	art.size = Vector2(68, 90)
+	card.add_child(art)
+	return card
+
+func _fly_to_totals(layer: Control, tex: Texture2D, from: Vector2, quality: int) -> void:
+	var t := _merge_card(layer, tex, quality)
 	t.position = from - t.size * 0.5
 	t.pivot_offset = t.size * 0.5
-	layer.add_child(t)
 	var twg := layer.create_tween()
 	twg.tween_property(t, "modulate", Color(1.6, 1.35, 0.7), 0.08)
 	twg.tween_property(t, "modulate", Color(1, 1, 1), 0.12)
@@ -5770,6 +5813,8 @@ func _fly_to_totals(layer: Control, tex: Texture2D, from: Vector2) -> void:
 		if is_instance_valid(layer):
 			_merge_layers.erase(layer)
 			layer.queue_free()
+		if _run_over:
+			return
 		# 本局第一次组合：压暗屏幕 + 高亮「总计」，引导玩家去查看
 		if not _tot_hint_shown and LevelState.has_feature("draw") and not LevelState.has_feature("treasure"):
 			_tot_hint_shown = true
@@ -5778,18 +5823,6 @@ func _fly_to_totals(layer: Control, tex: Texture2D, from: Vector2) -> void:
 		else:
 			_pulse_tot_btn()
 		_start_next_merge_fx())
-
-# 单卡飞向总计（炫卡被吞噬时用）
-func _fly_card_to_totals(art_path: String) -> void:
-	var tex: Texture2D = null
-	if art_path != "" and ResourceLoader.exists(art_path):
-		tex = load(art_path)
-	var lay := Control.new()
-	lay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lay.z_index = 150
-	add_child(lay)
-	_fly_to_totals(lay, tex, Vector2(360, 470))
 
 func _pulse_tot_btn() -> void:
 	if _tot_btn == null:
@@ -7034,7 +7067,7 @@ func _do_devour(shiny_id: String) -> void:
 	if aid == "zhujue": _sync_basic_family_bonus()
 	_page = 0
 	_refresh_deck()
-	_fly_card_to_totals(str(c.get("art", "")))
+	_play_merge_fx(dev_rec, [])
 	# ---- 表现：白闪 + 震屏 + 音效 ----
 	var flash := ColorRect.new()
 	flash.color = Color(1.0, 0.98, 0.90, 0.0)

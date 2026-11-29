@@ -106,6 +106,15 @@ func _ready() -> void:
 		get_tree().quit(0)
 		return
 
+	if action == "strtile":
+		node._str_tile.visible = true
+		node._str_lv = 5
+		node._wen = node._str_batch_cost() - 100
+		node._refresh_str_tile()
+		await _wait(120)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
 	if action == "strmenu":
 		node._str_tile.visible = true
 		node._wen = 5000
