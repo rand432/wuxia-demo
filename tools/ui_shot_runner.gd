@@ -115,6 +115,24 @@ func _ready() -> void:
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return
+	if action == "skill":
+		var core = node._core
+		node._mp = 2000.0
+		core.attr_set_base("mp", 2000.0)
+		node._grant_ancestor("qingluan")
+		node._grant_ancestor("gundilong")
+		for aid in ["qingluan", "gundilong"]:
+			var sk: Dictionary = node.SKILL_DEFS[aid].duplicate()
+			sk.merge({"aid": aid, "cd_t": 0.0}, true)
+			node._skills.append(sk)
+		node._anc_mod["qingluan"] = {"knife": 11, "volley": 1.0, "pierce": 2.0}
+		for i in 12:
+			core._spawn_foe("normal", 1.0, 1.0)
+		node._cast_skill(0)
+		await _wait(300)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
 	if action == "strmenu":
 		node._str_tile.visible = true
 		node._wen = 5000
