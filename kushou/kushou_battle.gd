@@ -2065,6 +2065,7 @@ var _order_t := 0.0                   # 当前指令活了多久
 var _order_fx: Array = []             # 点地的扩散圈：{x, y, t}
 var _tap_t := 0.0                     # 上一次点击时间（双击判定）
 var _tap_last := Vector2.ZERO
+var field_input_allowed: Callable
 const ORDER_MOVE_SEC := 6.0           # 走位指令最多管 6 秒
 const ORDER_STOP_DIST := 16.0         # 离目标点多近算"到了"
 const TAP_FOE_R := 46.0               # 点到怪的判定半径（跟着体型放大）
@@ -2099,11 +2100,10 @@ func tap_at(p: Vector2) -> void:
 			order_focus(f, false)
 		elif f.is_empty() and dbl:
 			clear_order()
-		if _hero_attack_ready():
-			var target := _order_target()
-			if not target.is_empty() and _in_hero_reach(target):
-				_start_hero_swing(target)
-			elif _t >= _next_air_swing:
+		if _hitstop <= 0.0 and _hero_attack_ready():
+			if not f.is_empty() and _in_hero_reach(f):
+				_start_hero_swing(f)
+			elif f.is_empty() and _t >= _next_air_swing:
 				_next_air_swing = _t + 0.32
 				hero_air_swing.emit(hero_pos.direction_to(p))
 		return
@@ -2192,11 +2192,12 @@ func _order_target() -> Dictionary:
 
 # 点战场下指令（弹窗开着时点击被弹窗吃掉，这里收不到）
 func _gui_input(e: InputEvent) -> void:
-	if is_processing() and e is InputEventMouseButton:
-		var mb := e as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			tap_at(mb.position)
-			accept_event()
+	if not e is InputEventMouseButton or not e.pressed or e.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if not is_processing() or (field_input_allowed.is_valid() and not field_input_allowed.call()):
+		return
+	tap_at(e.position)
+	accept_event()
 # ============================================================
 # v13d P3：破阵（石像）＋ 占点（法阵）—— 规格：docs/困兽_事件与任务_设计稿.md
 #   · 石像＝**不动的怪**（still=true）：不走不打，但能被主角/宠物/技能打；

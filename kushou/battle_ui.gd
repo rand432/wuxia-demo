@@ -1196,7 +1196,8 @@ func _build_field() -> void:
 	_core = BattleCore.new()
 	_core.position = FIELD_POS
 	_core.size = field_clip.size
-	_core.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 战斗没有手动：点击穿透
+	_core.mouse_filter = Control.MOUSE_FILTER_STOP
+	_core.field_input_allowed = _field_input_allowed
 	_core.self_modulate = Color(1, 1, 1, 0.25)
 	_core.show_combo_counter = false
 	_core.show_basic_hit_numbers = false
@@ -3137,6 +3138,9 @@ func _blocking_panel_open() -> bool:
 		if _is_open_panel(panel):
 			return true
 	return false
+
+func _field_input_allowed() -> bool:
+	return not _run_over and not _tutorial_paused and not _blocking_panel_open()
 
 func _grant_treasure_milestones(w: int) -> void:
 	var lv := int(LevelState.current_level)
@@ -6403,7 +6407,7 @@ class CombinedIcon extends Control:
 			pressed.emit()
 
 func _on_hero_air_swing(direction: Vector2) -> void:
-	if _run_over or _tutorial_paused or _blocking_panel_open() or _hero_token == null:
+	if not _field_input_allowed() or _hero_token == null:
 		return
 	var facing := direction if direction != Vector2.ZERO else Vector2.UP
 	_hero_token.play_attack(facing)
@@ -6413,7 +6417,7 @@ func _on_hero_air_swing(direction: Vector2) -> void:
 		_spawn_frame_burst(0, tip, 0.72, 0.16, facing.angle())
 	elif _fx_back != null:
 		_fx_back.spawn_swing(origin - FIELD_POS, tip - FIELD_POS, _hero_token.radius, 0.0)
-	Aud.sfx("swish", -15.0, 1.15, 180)
+	Aud.sfx("swing", -15.0, 1.15, 180)
 
 func _play_attack_fx() -> void:
 	if _core == null or _fx_back == null or _hero_token == null:
