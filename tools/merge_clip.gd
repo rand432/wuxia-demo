@@ -13,6 +13,10 @@ func _initialize() -> void:
 		print("[MERGE_CLIP] REJECT " + e); quit(2); return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--size="): want = int(arg.get_slice("=", 1))
+	if want not in [3, 4]:
+		push_error("合成录屏仅支持三卡或四卡样本")
+		quit(2)
+		return
 	seed(20261116)
 	LS.ensure_loaded(); LS.current_level = 6
 	b = Battle.instantiate(); root.add_child(b)
@@ -33,6 +37,10 @@ func _process(dt: float) -> bool:
 				ids = cand.duplicate(); break
 		for cid in ids: b._cards.append(str(cid))
 		b._check_sets()
+		if b._combined.size() != 1 or b._merge_layers.size() != 1 or b._merge_layers.front().get_child_count() != want:
+			push_error("合成录屏未触发预期的卡片数量")
+			quit(3)
+			return false
 		print("[MERGE_CLIP] size=", want, " combined=", b._combined.size())
 	if t >= 3.2:
 		quit(0)

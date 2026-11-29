@@ -23,6 +23,15 @@ func _run() -> void:
 				battle._add_card(id)
 			assert(battle._ancestor_combos.size() == tier + 1)
 			assert(battle._cards.is_empty())
+			if tier == 0:
+				assert(battle._merge_layers.size() == 1)
+				var layer: Control = battle._merge_layers.front()
+				assert(layer.get_child_count() == 3)
+				for index in range(3):
+					var card: TextureRect = layer.get_child(index).get_node("Art")
+					var data: Dictionary = battle._card_db["chenshi_t0_%d" % index]
+					assert(card.texture != null and card.texture == battle._draw_art(str(data["art"])),
+						"The family merge must display each source card's artwork")
 		assert(not battle._pool.has("chenshi_t%d_0" % (star + 1)))
 		assert(float(battle._anc_mod["chenshi"]["dmg_pct"]) > 0.0)
 		battle.queue_free()

@@ -68,7 +68,7 @@ func _trigger(ids: Array, size: int) -> void:
 	_check("合成层卡数 %d" % size, b._merge_layers.size() >= 1 and (b._merge_layers.back() as Control).get_child_count() == size)
 	var source_layer: Control = b._merge_layers.back()
 	for i in size:
-		var card: TextureRect = source_layer.get_child(i)
+		var card: TextureRect = source_layer.get_child(i).get_node("Art")
 		var data: Dictionary = b._card_db[str(ids[i])]
 		_check("来源卡 %d 纹样一致" % (i + 1), card.texture != null and card.texture == b._draw_art(str(data["art"])))
 	await _wait(0.84)

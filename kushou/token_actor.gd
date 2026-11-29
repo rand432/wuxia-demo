@@ -32,6 +32,7 @@ var bar_w := 72.0
 var name_col := Color(0.99, 0.94, 0.81)
 var challenge_kind := -1
 var guardian := false
+var _ram_roll := -1.0
 var lamp_lit := false
 var frost_layers := 0
 var frost_chilled := false
@@ -409,6 +410,12 @@ func play_cast(direction := Vector2.ZERO) -> void:
 	_skill_row = -1
 	_cast_time = 0.32
 
+func set_ram_roll(progress: float) -> void:
+	_ram_roll = progress
+	if is_instance_valid(_sprite):
+		_sprite.visible = progress < 0.0
+	queue_redraw()
+
 func play_skill_cast(row: int, direction: Vector2) -> void:
 	if role != "player" or _frame_atlas == null or _death_t >= 0.0:
 		return
@@ -519,7 +526,26 @@ func reset_pose() -> void:
 	_apply_visual_pose(Vector2.ONE, Vector2.ZERO)
 
 
+func _draw_ram_roll() -> void:
+	var center := Vector2(0.0, -31.0)
+	var angle := TAU * 2.0 * _ram_roll
+	var dark := Color(0.09, 0.13, 0.13)
+	var gold := Color(0.97, 0.68, 0.29)
+	draw_set_transform(Vector2(0, -3), 0.0, Vector2(1.0, 0.28))
+	draw_circle(Vector2.ZERO, 31.0, Color(0.07, 0.06, 0.05, 0.55))
+	draw_set_transform(center, angle)
+	draw_circle(Vector2.ZERO, 34.0, dark, true, -1.0, true)
+	draw_circle(Vector2(-2, -2), 30.0, Color(0.22, 0.35, 0.31), true, -1.0, true)
+	draw_arc(Vector2.ZERO, 29.0, -1.0, 1.90, 22, gold, 3.0, true)
+	draw_arc(Vector2(3, 4), 18.0, 0.70, 4.86, 18, dark, 5.5, true)
+	draw_arc(Vector2(3, 4), 15.0, 1.15, 3.02, 12, Color(0.61, 0.53, 0.33), 2.4, true)
+	draw_circle(Vector2(-15, -15), 8.0, dark, true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void:
+	if _ram_roll >= 0.0:
+		_draw_ram_roll()
+		return
 	var off := Vector2(0.0, _sink)
 	# 脚下影子
 	draw_set_transform(off + Vector2(0.0, -4.0), 0.0, Vector2(1.0, 0.34))

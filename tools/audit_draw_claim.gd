@@ -30,9 +30,15 @@ func _run() -> void:
 	assert(battle._acquired.has("shiny_zl"))
 	assert(not battle._draw_paid and not battle._draw_layer.visible)
 	var count: int = battle._devoured.size()
+	assert(battle._merge_layers.size() == 1)
+	var fly: Control = battle._merge_layers.front()
 	battle._add_card("shiny_zl")
 	assert(battle._devoured.size() == count and count == 1)
 	await create_timer(0.3).timeout
+	battle._end_run(false)
+	assert(not fly.visible and battle._merge_layers.is_empty() and battle._merge_pending.is_empty())
+	await create_timer(0.35).timeout
+	assert(not is_instance_valid(fly) and not battle._tut.visible)
 	battle.queue_free()
 	await process_frame
 	print("PASS: full deck cannot grant shiny effects; devour claim closes hand and cannot repeat")
