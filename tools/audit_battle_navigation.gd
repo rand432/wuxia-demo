@@ -268,7 +268,12 @@ func _audit_real_input() -> void:
 	await _settle_replay()
 	assert(current_scene != b3)
 	# 4) 保存失败：真实点击留在当前页；恢复后再次点击只切一次
+	LS.current_level = 6
+	LS.max_unlocked = 6
+	LS.first_clear = {}
+	LS.save()
 	var b4 = await _new_battle()
+	var coins_before := int(GS.coins["wen"])
 	var journal := ConfigFile.new()
 	journal.set_value("transaction", "files", {})
 	assert(journal.save(SaveFile.JOURNAL) == OK)
@@ -279,12 +284,21 @@ func _audit_real_input() -> void:
 	await create_timer(0.25).timeout
 	assert(current_scene == b4 and b4.is_inside_tree())
 	assert(b4._result_layer._save_notice.visible)
+	assert(LS.max_unlocked == 6 and int(GS.coins["wen"]) == coins_before)
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("res://battle_result_save_pending.png") == OK)
 	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveFile.JOURNAL)) == OK)
 	_click_control(home4)
 	await create_timer(0.4).timeout
 	assert(current_scene != b4 and current_scene.scene_file_path == "res://menu/main_home.tscn")
+	assert(LS.current_level == 6 and LS.max_unlocked == 7 and LS.first_clear.get("6", false))
+	assert(int(GS.coins["wen"]) == coins_before + int(LS.first_reward(6)["wen"]))
+	var stage_page = current_scene
+	_click_control(stage_page._arrow_r)
+	assert(LS.current_level == 7)
+	_click_control(stage_page._start_btn)
+	var next_battle = await _settle_replay()
+	assert(LS.current_level == 7 and LS.max_unlocked == 7 and next_battle._max_wave == LS.waves(7))
 	# 5) 延迟揭幕建立后立即释放：不得有残留、迟到特效或脚本错误
 	var b5 = await _new_battle()
 	b5._build_result(true, 0.5)
@@ -295,5 +309,5 @@ func _audit_real_input() -> void:
 	var b6 = await _new_battle()
 	await process_frame
 	assert(b6.is_inside_tree() and b6._core != null)
-	print("[GRAPHICS] real click replay/home/save-fail/double-click/delayed-release and transition sound PASS")
+	print("[GRAPHICS] real click replay/home/save-fail/unlock-next-stage/double-click/delayed-release and transition sound PASS")
 

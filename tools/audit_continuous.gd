@@ -48,6 +48,34 @@ func _process(_dt: float) -> bool:
 	_check("清波给钱", wen1 > wen0)
 	b._schedule_tick(0.0)
 	_check("清波不重复给钱", b._wen == wen1)
+	# B2. 普通波已经投放完，新增定额后须等同波新怪一起清掉。
+	const extended_wave := 2
+	core.set_wave(extended_wave); core.wave_reset_quota()
+	var original: Dictionary = core._spawn_foe("normal", 1.0, 1.0)
+	core._wave_spawned = core._wave_quota
+	b._schedule_tick(0.0)
+	_check("普通波定额投放完且仍有存活目标", b._wave_issued.has(extended_wave) and core.wave_alive(extended_wave) == 1)
+	b._wave_extra += 1
+	b._push_run_mods()
+	core._kill_foe(original)
+	var before_extension_clear: int = b._wen
+	b._schedule_tick(0.0)
+	_check("普通波空场但新增定额未出时不发清波奖", not core.wave_spawn_complete()
+		and not b._wave_settled.has(extended_wave) and b._wen == before_extension_clear)
+	core._tick_wave_spawn(1.0)
+	b._schedule_tick(0.0)
+	_check("新增普通怪在场时不发清波奖", core.wave_spawn_complete()
+		and core.wave_alive(extended_wave) == 1 and not b._rewarded_waves.has(extended_wave))
+	var extension: Dictionary = core.foes.back()
+	b._wave_clock = 99.0
+	b._schedule_tick(0.0)
+	_check("追加定额投放完可换波并保留旧怪", int(core.wave) == extended_wave + 1
+		and not core.wave_spawn_complete() and core.wave_alive(extended_wave) == 1)
+	core._kill_foe(extension)
+	b._schedule_tick(0.0)
+	_check("击败新增普通怪后才发清波奖", b._rewarded_waves.has(extended_wave))
+	b._wave_extra -= 1
+	b._push_run_mods()
 	# C. 回潮撤怪不发清波奖
 	core.set_wave(5); core.wave_reset_quota()
 	var f = core._spawn_foe("normal", 1.0, 1.0)
@@ -102,10 +130,23 @@ func _process(_dt: float) -> bool:
 	b._boss_spawned = false
 	b._schedule_tick(0.0)
 	_check("末波杂兵先清完仍等首领", core.boss_alive and not b._rewarded_waves.has(wmax) and not b._run_over)
-	core.foes.clear()
-	core.boss_alive = false
+	# 首领已经登场后拿到增怪效果，新增的末波定额也必须实际投放。
+	b._wave_extra += 1
+	b._push_run_mods()
+	var boss: Dictionary = core._boss_foe(false)
+	boss["hp"] = 0.0
+	core._kill_foe(boss)
+	_check("首领经核心正常击败", not core.boss_alive and bool(boss.get("_death_settled", false)))
 	b._schedule_tick(0.0)
-	_check("末波首领击败后结算", b._run_cleared and b._rewarded_waves.has(wmax))
+	_check("首领击败后仍等待新增末波定额投放",
+		not core.wave_spawn_complete() and not b._run_cleared and not b._rewarded_waves.has(wmax))
+	core._tick_wave_spawn(1.0)
+	b._schedule_tick(0.0)
+	_check("新增末波怪投放后仍等待击败", core.wave_spawn_complete() and core.wave_alive(wmax) == 1 and not b._run_cleared)
+	if not core.foes.is_empty():
+		core._kill_foe(core.foes.back())
+	b._schedule_tick(0.0)
+	_check("击败首领与新增末波怪后结算", b._run_cleared and b._rewarded_waves.has(wmax))
 	for s in fails: print("[CONT] FAIL " + s)
 	print("PASS: continuous advance, settle-once, withdrawal and boss threshold" if fails.is_empty() else ("FAIL: " + str(fails)))
 	quit(0 if fails.is_empty() else 1)

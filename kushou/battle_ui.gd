@@ -3158,7 +3158,8 @@ func _schedule_tick(dt: float) -> void:
 		var i := int(k)
 		if i >= _max_wave or _wave_settled.has(i) or _withdrawn_waves.has(i):
 			continue
-		if i <= w and _core.wave_alive(i, 1) == 0:
+		# 已投放过的当前波可能被增怪卡追加定额，旧波仍按各自的留场目标结算。
+		if i <= w and (i < w or _core.wave_spawn_complete()) and _core.wave_alive(i, 1) == 0:
 			_wave_settled[i] = true
 			_on_wave_clear(i)
 	# 第一关首次教学保留原来的“清空才过波”。
@@ -3181,7 +3182,8 @@ func _schedule_tick(dt: float) -> void:
 				_boss_spawned = true
 				print("[SCHED] boss wave=%d normal_alive=%d live=%d" % [w, normal_alive, _core.live_foes()])
 				_core.start_boss(LevelState.boss_tier(), "")
-		if _boss_spawned and not _core.boss_alive and _core.wave_alive(w, 1) == 0:
+		# 首领登场后拿到增怪卡，仍需等新增的末波定额投放并击败。
+		if _boss_spawned and not _core.boss_alive and _core.wave_spawn_complete() and _core.wave_alive(w, 1) == 0:
 			if not _wave_settled.has(w):
 				_wave_settled[w] = true
 				_on_wave_clear(w)
@@ -3709,7 +3711,7 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 	view.name = "ResultView"
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.mouse_filter = Control.MOUSE_FILTER_STOP
-	view.z_index = 40
+	view.z_index = 70  # 必须高于战斗飘字层(50)，否则“刺骨”等飘字会盖住结算标题
 	add_child(view)
 	_result_layer = view
 	view.set_save_blocked(_result_save_pending)
