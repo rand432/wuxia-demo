@@ -144,9 +144,9 @@ func _process(dt: float) -> void:
 		max_frame_ms = frame_ms
 		max_frame_at = t
 	if trace_stalls and frame_ms > 33.3:
-		stalls.append("[STALL] t=%.3f frame=%d ms=%.2f battle_update_ms=%.2f skills_ms=%.2f cast_ms=%.2f cast_aid=%s process_monitor_ms=%.2f physics_monitor_ms=%.2f wave=%d foes=%d kills=%d queued_poses=%d blades=%d bursts=%d" % [
-			t, Engine.get_process_frames(), frame_ms, b.update_ms, b.skills_ms, b.cast_ms, b.cast_aid, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
-			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, int(b._core.wave), b._core.foes.size(), b._kills,
+		stalls.append("[STALL] t=%.3f frame=%d ms=%.2f battle_update_ms=%.2f non_battle_ms=%.2f skills_ms=%.2f cast_ms=%.2f cast_aid=%s process_monitor_ms=%.2f physics_monitor_ms=%.2f draw_calls=%d objects=%d primitives=%d wave=%d foes=%d kills=%d queued_poses=%d blades=%d bursts=%d" % [
+			t, Engine.get_process_frames(), frame_ms, b.update_ms, maxf(0.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 - b.update_ms), b.skills_ms, b.cast_ms, b.cast_aid, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(b._core.wave), b._core.foes.size(), b._kills,
 			b._hero_token._pending_skill_poses.size(), b._fx_front.skill_blades.size(), b._fx_front.skill_bursts.size()])
 	peak_live = maxi(peak_live, b._core.live_foes())
 	peak_nodes = maxi(peak_nodes, get_tree().get_node_count())

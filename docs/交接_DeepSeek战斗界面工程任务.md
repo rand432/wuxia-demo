@@ -1105,3 +1105,12 @@
 - `audit_blade_trace` 14/14，四项边界 4/4
 - 交付说明：`docs/交付_批次52_飞刃优化_2026-11-30.md`
 - 提交：615d0d6
+
+## 第五十三批交付（2026-11-30）
+
+- 普通 L6 3 次 max 21.66/20.43/17.75，40 怪 3 次 max 18.30/18.52/25.67，均 0 个 >33.3ms
+- L10 同步 1 个 36.46ms：battle_update 23.09、skills 22.37、cast 12.03、non_battle 0，约 13ms 在 _process 外
+- 新增 trace 字段 non_battle/draw_calls/objects/primitives；76/88ms 旧样本仍无归因
+- 不改渲染/音频/战斗更新；渲染提交需 GPU 计时/PresentMon
+- 交付说明：`docs/交付_批次53_慢帧分离_2026-11-30.md`
+- 提交：__H53__
