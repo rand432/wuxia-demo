@@ -3950,8 +3950,11 @@ func _on_mate_tile() -> void:
 # ============================================================
 # ---------------- 强化（v6）----------------
 # ============================================================
+func _str_cost_at(level: int) -> int:
+	return STR_COST_BASE + STR_COST_STEP * maxi(0, level)
+
 func _str_cost() -> int:
-	return STR_COST_BASE + STR_COST_STEP * _str_lv
+	return _str_cost_at(_str_lv)
 
 func _refresh_str_tile() -> void:
 	if _str_tile == null:
@@ -4058,7 +4061,7 @@ func _str_batch_cost() -> int:
 	var n := _str_next_node() - _str_lv
 	var total := 0
 	for i in n:
-		total += STR_COST_BASE + STR_COST_STEP * (_str_lv + i)
+		total += _str_cost_at(_str_lv + i)
 	return total
 
 func _str_batch_upgrade() -> void:
