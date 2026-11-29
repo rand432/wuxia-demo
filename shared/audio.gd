@@ -185,6 +185,7 @@ static func _ensure_playing(p: AudioStreamPlayer) -> void:
 # ============================================================
 const SETTINGS_PATH := "user://audio.cfg"
 static var _loaded := false
+static var _limiter_added := false
 static var _bgm_vol := 1.0
 static var _sfx_vol := 1.0
 static var _menu_track := "menu_jiangnan"
@@ -219,9 +220,25 @@ const MENU_TRACKS := [
 	{"key": "menu_shushan", "name": "蜀 山"},
 ]
 
+static func _install_limiter() -> void:
+	if _limiter_added:
+		return
+	_limiter_added = true
+	var bus := AudioServer.get_bus_index("Master")
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectLimiter:
+			return
+	var lim := AudioEffectLimiter.new()
+	lim.threshold_db = -1.0
+	lim.ceiling_db = -0.3
+	lim.soft_clip_db = -2.0
+	lim.soft_clip_ratio = 4.0
+	AudioServer.add_bus_effect(bus, lim)
+
 static func _ensure_loaded() -> void:
 	if _loaded:
 		return
+	_install_limiter()
 	_loaded = true
 	var cf := ConfigFile.new()
 	if cf.load(SETTINGS_PATH) == OK:
