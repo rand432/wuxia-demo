@@ -1284,4 +1284,4 @@
 - quest_boundary/quest_bell/quest_gamble/continuous/decisions 5/5；decisions 断言更新为75/180
 - 遗留：奇遇边界真实点击、黑市实买、宝物A/B、真机
 - 交付说明：`docs/交付_批次62_获取消费节奏_2026-11-30.md`
-- 提交：__H62__
+- 提交：d56d5da
