@@ -1113,4 +1113,4 @@
 - 新增 trace 字段 non_battle/draw_calls/objects/primitives；76/88ms 旧样本仍无归因
 - 不改渲染/音频/战斗更新；渲染提交需 GPU 计时/PresentMon
 - 交付说明：`docs/交付_批次53_慢帧分离_2026-11-30.md`
-- 提交：__H53__
+- 提交：42a94e8
