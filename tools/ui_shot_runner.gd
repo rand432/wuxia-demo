@@ -8,6 +8,7 @@ var action := "still"
 var target_w := 450
 var target_h := 800
 var emulate_window := false
+var fill_window := false
 var level := 6
 
 func _ready() -> void:
@@ -22,6 +23,7 @@ func _ready() -> void:
 		if arg.begins_with("--out="): out_path = arg.get_slice("=", 1)
 		if arg.begins_with("--action="): action = arg.get_slice("=", 1)
 		if arg.begins_with("--emulate="): emulate_window = arg.get_slice("=", 1) == "1"
+		if arg.begins_with("--fill="): fill_window = arg.get_slice("=", 1) == "1"
 		if arg.begins_with("--level="): level = int(arg.get_slice("=", 1))
 		if arg.begins_with("--size="):
 			var w := arg.get_slice("=", 1).split("x")
@@ -49,7 +51,11 @@ func _ready() -> void:
 	if emulate_window:
 		var s := minf(float(target_w) / 720.0, float(target_h) / 1280.0)
 		holder.scale = Vector2(s, s)
-		holder.position = Vector2((target_w - 720.0 * s) * 0.5, (target_h - 1280.0 * s) * 0.5)
+		if fill_window:
+			holder.size = Vector2(720.0, float(target_h) / s)
+			holder.position = Vector2((target_w - 720.0 * s) * 0.5, 0.0)
+		else:
+			holder.position = Vector2((target_w - 720.0 * s) * 0.5, (target_h - 1280.0 * s) * 0.5)
 	vp.add_child(holder)
 	holder.add_child(node)
 	if node is Control:
@@ -69,6 +75,11 @@ func _ready() -> void:
 		tut.queue_free()
 		node.set("_tut", null)
 		node._tutorial_pause(false)
+	if fill_window:
+		# 长屏试验 B：底栏贴屏幕底，作为 A/B 对照稿；正式入口未接
+		var dock := node.get_node_or_null("Dock")
+		if dock != null and dock is Control:
+			(dock as Control).position.y = holder.size.y - 104.0
 	await _wait(600)
 	if action.begins_with("merge"):
 		var msize := int(action.substr(5))
