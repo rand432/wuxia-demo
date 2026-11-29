@@ -917,4 +917,4 @@
 - 奖励/回收：challenge_rewards、reward_save、battle_lifecycle 3/3 PASS
 - 未发现可复现穿帮/缺帧/直接消失，本轮不改资源与战斗代码
 - 交付说明：`docs/交付_批次41_怪物分层_2026-11-29.md`
-- 提交：__H41__
+- 提交：601de5c
