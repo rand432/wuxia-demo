@@ -134,7 +134,7 @@ signal wood_expired(foe: Dictionary)
 signal cold_expired(foe: Dictionary)
 signal paper_blocked(pos: Vector2)                # 奇物·纸人替身挡下延迟技
 signal hero_attack()
-signal hero_air_swing(direction: Vector2)
+signal hero_gesture_slash(at: Vector2, direction: Vector2, striking: bool)
 signal foe_windup(foe: Dictionary, target: Vector2, seconds: float)
 signal foe_attack(foe: Dictionary, target: Vector2)
 signal foe_missed(foe: Dictionary)
@@ -440,7 +440,9 @@ const HERO_DODGE := 0.0            # v6：闪避下线，恒 0（留个手柄，
 const HERO_WINDUP := 0.18
 var _hero_pending: Dictionary = {}
 var _hero_pending_t := -1.0
-var _next_air_swing := 0.0
+var _hero_pending_manual := false
+var _hero_hit_manual := false
+var _next_gesture_fx := 0.0
 var _t := 0.0
 var _floats: Array = []
 var _hero_hit_flash := 0.0
@@ -986,11 +988,13 @@ func _process(delta: float) -> void:
 		_hero_pending_t -= delta
 		if _hero_pending_t <= 0.0:
 			var ptgt: Dictionary = _hero_pending
+			var manual := _hero_pending_manual
 			_hero_pending = {}
+			_hero_pending_manual = false
 			if (not ptgt.is_empty() and foes.has(ptgt)
 					and float(ptgt.get("hp", 0.0)) > 0.0
 					and float(ptgt.get("dying", 0.0)) <= 0.0):
-				_hero_strike(ptgt)
+				_hero_strike(ptgt, manual)
 				if not running or frame_epoch != _enemy_attack_epoch:
 					queue_redraw()
 					return
@@ -1910,7 +1914,7 @@ func _boss_foe(include_challenges := true) -> Dictionary:
 	return {}
 
 # 一次出手：算伤害（含技能加成/暴击/重击）→ 打中 → 横扫（溅射）→ 命中后弹剑气 → 手感特效
-func _hero_strike(tgt: Dictionary) -> void:
+func _hero_strike(tgt: Dictionary, manual := false) -> void:
 	var epoch := _enemy_attack_epoch
 	if not _hero_strike_active(epoch) or tgt.is_empty() or float(tgt.get("hp", 0.0)) <= 0.0 or bool(tgt.get("_death_settled", false)) or float(tgt.get("dying", 0.0)) > 0.0:
 		return
@@ -1930,7 +1934,7 @@ func _hero_strike(tgt: Dictionary) -> void:
 	var hit_list: Array = [tgt]
 	var dealt := 0.0                                      # v14a 这一刀打出的总伤害（吸血用）
 	# 溅射（范围）：**命中点周围 R 以内**的敌人全扫上（R 随溅射等级变大）
-	var rad := splash_radius()
+	var rad := 0.0 if manual else splash_radius()
 	if rad > 0.0:
 		var hit_at := Vector2(float(tgt["x"]), float(tgt["y"]))
 		for f_v in foes:
@@ -1940,7 +1944,7 @@ func _hero_strike(tgt: Dictionary) -> void:
 			if hit_at.distance_to(Vector2(float(f["x"]), float(f["y"]))) <= rad:
 				hit_list.append(f)
 	# 结算（v3b：被"溅"到的目标给更大的闪白/击退/炸开＋橙色"溅"字，一眼能看出是一刀多杀）
-	var wide := splash_radius() > 0.0
+	var wide := rad > 0.0
 	for h_v in hit_list:
 		if not _hero_strike_active(epoch):
 			return
@@ -1952,9 +1956,12 @@ func _hero_strike(tgt: Dictionary) -> void:
 		var dmg := base * (splash_mul() if is_extra else 1.0)
 		dmg = _apply_dmg(h, dmg, DMG_PHYS, int(crit))
 		var previous_hit_epoch := _hero_hit_epoch
+		var previous_hit_manual := _hero_hit_manual
 		_hero_hit_epoch = epoch
+		_hero_hit_manual = manual
 		hero_foe_hit.emit(h, dmg, crit, heavy)
 		_hero_hit_epoch = previous_hit_epoch
+		_hero_hit_manual = previous_hit_manual
 		if not _hero_strike_active(epoch):
 			return
 		h["hp"] = float(h["hp"])                     # 减伤已在 _apply_dmg 里算过
@@ -2001,6 +2008,8 @@ func _hero_strike(tgt: Dictionary) -> void:
 			# v226：暴击单独的"利刃"高音，跟普通重击分开
 			Audio.sfx("slash_light2", -8.0, randf_range(1.12, 1.24))
 		_sfx_t = SFX_MIN_GAP
+	if manual:
+		return
 	# 命中后弹剑气（**已从池子里撤下**，代码留着：将来想放回来，把 SKILL_POOL 那三条加回即可）
 	if not tgt.is_empty():
 		_spawn_qi(Vector2(float(tgt["x"]), float(tgt["y"])), tgt, base)
@@ -2066,6 +2075,8 @@ var _order_fx: Array = []             # 点地的扩散圈：{x, y, t}
 var _tap_t := 0.0                     # 上一次点击时间（双击判定）
 var _tap_last := Vector2.ZERO
 var field_input_allowed: Callable
+var _gesture_start := Vector2.INF
+const GESTURE_DRAG_THRESHOLD := 24.0
 const ORDER_MOVE_SEC := 6.0           # 走位指令最多管 6 秒
 const ORDER_STOP_DIST := 16.0         # 离目标点多近算"到了"
 const TAP_FOE_R := 46.0               # 点到怪的判定半径（跟着体型放大）
@@ -2087,40 +2098,59 @@ func foe_at(p: Vector2) -> Dictionary:
 	return best
 
 # 驻点玩法中，战场点击可出手，命中遵循正常普攻射程和冷却。
-func tap_at(p: Vector2) -> void:
+func tap_at(p: Vector2, drag_start := Vector2.INF) -> void:
 	if not running or intro_wait > 0.0:
 		return
 	var now := float(Time.get_ticks_msec()) / 1000.0
 	var dbl := (now - _tap_t) < 0.30 and p.distance_to(_tap_last) < 96.0
 	_tap_t = now
 	_tap_last = p
-	var f := foe_at(p)
 	if station_mode:
+		var drag := drag_start != Vector2.INF and drag_start.distance_squared_to(p) >= GESTURE_DRAG_THRESHOLD ** 2
+		var f := _swipe_target(drag_start, p) if drag else foe_at(p)
 		if not f.is_empty() and not is_same(_order_foe, f):
 			order_focus(f, false)
-		elif f.is_empty() and dbl:
+		elif f.is_empty() and not drag and dbl:
 			clear_order()
-		if _hitstop <= 0.0 and _hero_attack_ready():
-			if not f.is_empty() and _in_hero_reach(f):
-				_start_hero_swing(f)
-			elif f.is_empty() and _t >= _next_air_swing:
-				_next_air_swing = _t + 0.32
-				hero_air_swing.emit(hero_pos.direction_to(p))
+		var striking := not f.is_empty() and _in_hero_reach(f) and _hitstop <= 0.0 and _hero_attack_ready()
+		if striking:
+			_start_hero_swing(f, true)
+		if striking or _t >= _next_gesture_fx:
+			_next_gesture_fx = _t + 0.22
+			hero_gesture_slash.emit(drag_start.lerp(p, 0.55) if drag else p,
+				drag_start.direction_to(p) if drag else hero_pos.direction_to(p), striking)
 		return
 	if dbl:
 		clear_order()
 		return
+	var f := foe_at(p)
 	if not f.is_empty():
 		order_focus(f)
 	else:
 		order_move(p)
 
+func _swipe_target(start: Vector2, end: Vector2) -> Dictionary:
+	var best: Dictionary = {}
+	var first := INF
+	for foe: Dictionary in foes:
+		if float(foe.get("dying", 0.0)) > 0.0 or not _in_hero_reach(foe):
+			continue
+		var actor_scale := float(foe.get("scale", 1.0))
+		var center := Vector2(float(foe["x"]), float(foe["y"]) - 16.0 * actor_scale)
+		var point := Geometry2D.get_closest_point_to_segment(center, start, end)
+		var progress := start.distance_squared_to(point)
+		if progress < first and center.distance_squared_to(point) <= (TAP_FOE_R * maxf(0.85, actor_scale)) ** 2:
+			best = foe
+			first = progress
+	return best
+
 func _hero_attack_ready() -> bool:
 	return running and intro_wait <= 0.0 and _hero_cd <= 0.0 and _hero_pending_t <= 0.0
 
-func _start_hero_swing(target: Dictionary) -> void:
+func _start_hero_swing(target: Dictionary, manual := false) -> void:
 	_hero_cd = hero_attack_interval()
 	_hero_pending = target
+	_hero_pending_manual = manual
 	# 高攻速缩短起手，避免下一刀覆盖待命中的上一刀。
 	_hero_pending_t = minf(HERO_WINDUP, _hero_cd * HERO_WINDUP / HERO_ATTACK_TIME)
 	hero_attack.emit()
@@ -2192,11 +2222,17 @@ func _order_target() -> Dictionary:
 
 # 点战场下指令（弹窗开着时点击被弹窗吃掉，这里收不到）
 func _gui_input(e: InputEvent) -> void:
-	if not e is InputEventMouseButton or not e.pressed or e.button_index != MOUSE_BUTTON_LEFT:
+	if not e is InputEventMouseButton or e.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if not is_processing() or (field_input_allowed.is_valid() and not field_input_allowed.call()):
+	var allowed: bool = is_processing() and running and intro_wait <= 0.0 and (not field_input_allowed.is_valid() or field_input_allowed.call())
+	if e.pressed:
+		_gesture_start = e.position if allowed else Vector2.INF
 		return
-	tap_at(e.position)
+	var start := _gesture_start
+	_gesture_start = Vector2.INF
+	if not allowed or start == Vector2.INF or not Rect2(Vector2.ZERO, size).has_point(e.position):
+		return
+	tap_at(e.position, start)
 	accept_event()
 # ============================================================
 # v13d P3：破阵（石像）＋ 占点（法阵）—— 规格：docs/困兽_事件与任务_设计稿.md

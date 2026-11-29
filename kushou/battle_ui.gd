@@ -43,6 +43,7 @@ var _entry_cards_ready := false
 var _god_portraits: Dictionary = {}
 var _draw_art_cache: Dictionary = {}
 var _frame_fx_art: Texture2D
+const GESTURE_SLASH_ART := preload("res://assets/art/fx/gesture_ink_slash.svg")
 var _skill_frame_art: Texture2D
 var _dragon_frame_art: Texture2D
 var _dragon_wave_art: Texture2D
@@ -1234,7 +1235,7 @@ func _build_field() -> void:
 	_core.guard_broken.connect(func() -> void: _q_fail_kind("guard"))
 	_core.champion_down.connect(func() -> void: _q_done_kind("champion"))
 	_core.hero_attack.connect(_on_hero_attack)
-	_core.hero_air_swing.connect(_on_hero_air_swing)
+	_core.hero_gesture_slash.connect(_on_hero_gesture_slash)
 	_core.foe_attack.connect(_on_foe_attack)
 	_core.foe_missed.connect(_on_foe_missed)
 	_core.foe_windup.connect(_on_foe_windup)
@@ -1278,7 +1279,7 @@ func _build_field() -> void:
 	_combo_readout.z_index = 12
 	add_child(_combo_readout)
 	var hit := Button.new()
-	hit.size = Vector2(96, 96)
+	hit.size = Vector2(88, 48)
 	hit.flat = true
 	hit.focus_mode = Control.FOCUS_NONE
 	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -1288,7 +1289,7 @@ func _build_field() -> void:
 	_cam.add_child(hit)
 	MenuUI.Motion.bind_button(hit)
 	_hero_hit_btn = hit
-	_hero_hit_btn.position = _hero_token.position - Vector2(48, 48 + _hero_token.radius)
+	_hero_hit_btn.position = _hero_token.position - Vector2(44, 44)
 	# 挑战方形
 	_chal_btn = Tile.new()
 	_chal_btn.kind = "challenge"
@@ -3328,7 +3329,7 @@ func _process(_delta: float) -> void:
 				_hero_token.hp_ratio = hpr_tok
 				_hero_token.queue_redraw()
 			if _hero_hit_btn != null:
-				_hero_hit_btn.position = _hero_token.position - Vector2(48, 48 + _hero_token.radius)
+				_hero_hit_btn.position = _hero_token.position - Vector2(44, 44)
 			if _hero_name_lb != null:
 				_hero_name_lb.position = _hero_token.position + HERO_NAME_OFFSET
 			var hhp := float(_core.hero.get("hp", 0.0))
@@ -6406,17 +6407,15 @@ class CombinedIcon extends Control:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			pressed.emit()
 
-func _on_hero_air_swing(direction: Vector2) -> void:
+func _on_hero_gesture_slash(at: Vector2, direction: Vector2, striking: bool) -> void:
 	if not _field_input_allowed() or _hero_token == null:
 		return
 	var facing := direction if direction != Vector2.ZERO else Vector2.UP
-	_hero_token.play_attack(facing)
-	var origin: Vector2 = _hero_token.position - Vector2(0, 38)
-	var tip := origin + facing * 48.0
-	if _frame_fx_art != null:
-		_spawn_frame_burst(0, tip, 0.72, 0.16, facing.angle())
-	elif _fx_back != null:
-		_fx_back.spawn_swing(origin - FIELD_POS, tip - FIELD_POS, _hero_token.radius, 0.0)
+	if not striking and _core._hero_cd <= 0.0 and _core._hero_pending_t <= 0.0 and _core._hitstop <= 0.0:
+		_hero_token.play_attack(facing)
+	# 图集中的落笔方向为右上。手势反馈沿起点到终点播放。
+	_spawn_frame_burst(0, _core.position + at, 1.10 if striking else 0.88, 0.23,
+		facing.angle() + PI * 0.25, GESTURE_SLASH_ART, true)
 	Aud.sfx("swing", -15.0, 1.15, 180)
 
 func _play_attack_fx() -> void:
@@ -6662,6 +6661,8 @@ func _on_hero_attack() -> void:
 	if not _skill_batch_active(epoch):
 		return
 	_play_attack_fx()
+	if _core._hero_pending_manual:
+		return
 	_attack_count += 1
 	# 家传追加攻击由hero_strike_resolved在主刀命中后结算，起手仅计攻击事件。
 	_curio_on_attack()                       # 奇物：铜钱剑（普攻附带钱镖）
@@ -6734,11 +6735,12 @@ func _on_hero_foe_hit(tgt: Dictionary, dmg: float, crit: bool, heavy: bool) -> v
 	var epoch: int = _core._hero_hit_epoch if _core._hero_hit_epoch >= 0 else _core._enemy_attack_epoch
 	if not _skill_batch_active(epoch) or not _core.foes.has(tgt):
 		return
-	_curio_mirror_hit(tgt, dmg)
-	if not _skill_batch_active(epoch) or not _core.foes.has(tgt):
-		return
-	if crit:
-		_curio_on_crit(tgt)                  # 奇物：寒玉扳指 / 醉翁壶
+	if not _core._hero_hit_manual:
+		_curio_mirror_hit(tgt, dmg)
+		if not _skill_batch_active(epoch) or not _core.foes.has(tgt):
+			return
+		if crit:
+			_curio_on_crit(tgt)              # 奇物：寒玉扳指 / 醉翁壶
 	if _fx_front == null:
 		return
 	var tk = _foe_tokens.get(int(tgt.get("_tid", 0)))

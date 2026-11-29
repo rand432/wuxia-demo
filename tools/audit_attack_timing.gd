@@ -2,6 +2,8 @@ extends SceneTree
 const Core := preload("res://kushou/kushou_battle.gd")
 const Audio := preload("res://shared/audio.gd")
 const AttackFx := preload("res://kushou/attack_fx.gd")
+const Battle := preload("res://kushou/battle_ui.tscn")
+const LS := preload("res://shared/level_state.gd")
 
 func _initialize() -> void:
 	if not OS.get_user_data_dir().replace("\\", "/").ends_with("wuxia-regression"):
@@ -69,6 +71,108 @@ func _audit_number_edges() -> bool:
 				right_count += 1
 	return left_count > 70 and right_count > 70
 
+func _field_gesture(start: Vector2, end: Vector2, touch := false) -> void:
+	for pressed in [true, false]:
+		var point := start if pressed else end
+		if touch:
+			var screen := InputEventScreenTouch.new()
+			screen.position = root.get_stretch_transform() * point
+			screen.pressed = pressed
+			Input.parse_input_event(screen)
+			if pressed and start != end:
+				var drag := InputEventScreenDrag.new()
+				drag.position = root.get_stretch_transform() * end
+				drag.relative = drag.position - screen.position
+				Input.parse_input_event(drag)
+		else:
+			var button := InputEventMouseButton.new()
+			button.position = point
+			button.global_position = point
+			button.button_index = MOUSE_BUTTON_LEFT
+			button.pressed = pressed
+			button.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+			root.push_input(button, true)
+	if touch:
+		Input.flush_buffered_events()
+
+func _audit_field_gestures() -> void:
+	LS.ensure_loaded()
+	LS.max_unlocked = 6
+	LS.current_level = 6
+	var battle = Battle.instantiate()
+	root.add_child(battle)
+	battle.set_process(false)
+	battle._core.set_process(false)
+	await create_timer(0.55).timeout
+	battle._tut.cancel()
+	battle._tutorial_pause(false)
+	battle.set_process(false)
+	var core = battle._core
+	core.set_process(true)
+	core.intro_wait = 0.0
+	core._last_quota_wave = core.wave
+	core._spawn_left = 0
+	core._process(1.0 / 60.0)
+	core._process(1.0 / 60.0)
+	core._hero_cd = 0.0
+	core.skill["splash"] = 3
+	core.attr_set_base("crit", 0.0)
+	assert(core.splash_radius() > 0.0)
+	var hero: Vector2 = core.hero_pos
+	var transform: Transform2D = core.get_global_transform()
+	var foes: Array[Dictionary] = []
+	for offset in [Vector2(-24, -63), Vector2(24, -63)]:
+		var foe: Dictionary = core._spawn_foe()
+		foe["x"] = hero.x + offset.x
+		foe["y"] = hero.y + offset.y
+		foe["hp"] = 10000.0
+		foe["hp_max"] = 10000.0
+		foe["shield"] = false
+		foes.append(foe)
+	var counts := [0, 0, 0]
+	core.hero_gesture_slash.connect(func(_at, _direction, _striking): counts[0] += 1)
+	core.hero_attack.connect(func(): counts[1] += 1)
+	core.hero_foe_hit.connect(func(_foe, _damage, _crit, _heavy): counts[2] += 1)
+	var empty := transform * (hero + Vector2(145, -160))
+	var first := transform * (hero + Vector2(-24, -77))
+	var second := transform * (hero + Vector2(24, -77))
+	_field_gesture(empty, empty)
+	_field_gesture(empty, empty)
+	assert(counts == [1, 0, 0] and core._hero_cd == 0.0 and battle._frame_fx_live > 0)
+	_field_gesture(first, first)
+	assert(counts == [2, 1, 0] and is_same(core._hero_pending, foes[0]),
+		"near click %s hover=%s" % [counts, root.gui_get_hovered_control()])
+	_field_gesture(second, second)
+	assert(counts == [2, 1, 0])
+	for frame in 12:
+		core._hitstop = 0.0
+		core._process(1.0 / 60.0)
+	assert(counts == [2, 1, 1] and float(foes[1]["hp"]) == 10000.0, "manual click must suppress splash")
+	core._hero_cd = 0.0
+	core._hitstop = 0.0
+	battle._show_exit(true)
+	_field_gesture(first, second)
+	assert(counts == [2, 1, 1])
+	battle._show_exit(false)
+	# 从右侧扫过两只怪，只对路径先经过的右怪起手。
+	_field_gesture(second, first)
+	assert(counts == [3, 2, 1] and is_same(core._hero_pending, foes[1]))
+	for frame in 12:
+		core._hitstop = 0.0
+		core._process(1.0 / 60.0)
+	assert(counts == [3, 2, 2] and float(foes[1]["hp"]) < 10000.0 and core.hero_pos == hero,
+		"swipe counts=%s hp=%s hero=%s pending=%s" % [counts, foes[1]["hp"], core.hero_pos, core._hero_pending_t])
+	if DisplayServer.get_name() != "headless":
+		core._hero_cd = 0.0
+		core._hitstop = 0.0
+		_field_gesture(first, second, true)
+		assert(counts == [4, 3, 2] and is_same(core._hero_pending, foes[0]),
+			"raw touch counts=%s hover=%s transform=%s" % [counts, root.gui_get_hovered_control(), root.get_stretch_transform()])
+		print("PASS: touch events follow the same single-target swipe path")
+	print("PASS: GUI click and swipe, ink frames, one hit with splash equipped, modal shielding and shared cooldown")
+	battle.queue_free()
+	await process_frame
+
 func _run() -> void:
 	for scenario in [{"aspd": 1.0}, {"aspd": 2.0}, {"aspd": 5.0}, {"aspd": 5.0, "boost": true}]:
 		var multiplier: float = scenario["aspd"]
@@ -106,6 +210,7 @@ func _run() -> void:
 		core.queue_free()
 		await process_frame
 	print("PASS: normal/2x/5x and temporary boosted attack starts resolve once; no overwrite of pending strike")
+	await _audit_field_gestures()
 	if DisplayServer.get_name() != "headless":
 		var trail_visible := await _audit_trails()
 		assert(trail_visible)
