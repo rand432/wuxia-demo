@@ -3202,9 +3202,6 @@ func _process(_delta: float) -> void:
 		_tick_pulses(_delta)
 		return
 	var blocked := _blocking_panel_open()
-	if blocked and not get("_dbg_block_logged"):
-		set("_dbg_block_logged", true)
-		print("[BLOCK] drawL=", _is_open_panel(_draw_layer), " drawopen=", _draw_open, " exit=", _exit_open, " god=", _is_open_panel(_god_layer), " trea=", _is_open_panel(_trea_layer), " str=", _is_open_panel(_str_layer), " chal=", _is_open_panel(_chal_layer), " q=", _is_open_panel(_q_pop), " bm=", _is_open_panel(_bm), " attr=", _is_open_panel(_attr_page), " combL=", _is_open_panel(_combined_layer), " combD=", _is_open_panel(_combined_detail), " detail=", _is_open_panel(_detail_layer), " menu=", _is_open_panel(_str_menu))
 	if not _tutorial_paused and _core != null:
 		_core.set_process(not blocked)
 	if blocked or (_core != null and not _core.running):
