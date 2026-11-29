@@ -19,6 +19,7 @@ var cards: Array = []
 var refresh_btn: Button = null
 var card_factory: Callable = Callable()
 var _banner: Panel = null
+var charge_lb: Label = null
 
 func build(charge_text := "抽卡 · 20 灵晶") -> void:
 	if _banner != null:
@@ -35,7 +36,7 @@ func build(charge_text := "抽卡 · 20 灵晶") -> void:
 	_banner.add_theme_stylebox_override("panel", sb)
 	add_child(_banner)
 	UI.Motion.breathe(_banner)
-	_lbl(charge_text, Vector2(0, 0), Vector2(260, 42), 20, Color(0.97, 0.90, 0.74), _banner, HORIZONTAL_ALIGNMENT_CENTER)
+	charge_lb = _lbl(charge_text, Vector2(0, 0), Vector2(260, 42), 20, Color(0.97, 0.90, 0.74), _banner, HORIZONTAL_ALIGNMENT_CENTER)
 	_btn("隐藏", Rect2(620, 162, 72, 32), 17, Color(0.09, 0.08, 0.07, 0.98), GOLD,
 		func() -> void: hide_pressed.emit(), self)
 	for i in 3:
@@ -52,6 +53,10 @@ func build(charge_text := "抽卡 · 20 灵晶") -> void:
 		cards.append(d)
 	refresh_btn = _btn("刷新 · 5 灵晶", Rect2(250, 540, 220, 56), 20, Color(0.09, 0.08, 0.07, 0.98), GOLD,
 		func() -> void: refresh_pressed.emit(), self)
+
+func set_charge_text(t: String) -> void:
+	if charge_lb != null:
+		charge_lb.text = t
 
 func open() -> void:
 	visible = true

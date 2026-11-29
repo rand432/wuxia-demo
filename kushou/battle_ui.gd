@@ -83,6 +83,8 @@ const QUALITY_COLORS := [Color(0.54,0.48,0.38), Color(0.31,0.48,0.29), Color(0.1
 
 var _page := 0
 var _draw_open := false
+var _draw_paid_count := 0
+var _draw_last_cost := 20
 var _exit_open := false
 var _draw_layer: Control
 var _draw_view: DrawView = null
@@ -1101,10 +1103,11 @@ func _chip(hud: Control, x: float, width: float, kind: String, value: String, ca
 func _on_chip_click(cap: String) -> void:
 	match cap:
 		"灵晶":
-			if _crystal < 20:
-				_toast("灵晶不足，不足以抽卡（一次要 20）")
+			var dc := _draw_cost()
+			if _crystal < dc:
+				_toast("灵晶不足，不足以抽卡（一次要 %d）" % dc)
 			else:
-				_toast("灵晶 %d · 抽卡一次 20" % _crystal)
+				_toast("灵晶 %d · 抽卡一次 %d" % [_crystal, dc])
 		"文钱":
 			var cost := _str_cost()
 			if _wen < cost:
@@ -2665,7 +2668,7 @@ func _build_draw() -> void:
 	view.refresh_pressed.connect(_on_refresh)
 	view.hide_pressed.connect(func() -> void: _show_draw(false))
 	add_child(view)
-	view.build()
+	view.build("抽卡 · %d 灵晶" % _draw_cost())
 	_draw_view = view
 	_draw_layer = view
 	_draw_cards = view.cards
@@ -2801,11 +2804,14 @@ func _update_crystal() -> void:
 		_crystal_lb.text = str(_crystal)
 	_refresh_draw_tile()
 
+func _draw_cost() -> int:
+	return mini(20 + _draw_paid_count, 25)
+
 func _refresh_draw_tile() -> void:
 	if _draw_tile == null:
 		return
-	var available := _draw_paid or (_crystal >= 20 and not _pool.is_empty())
-	var subtitle := "继续选卡" if _draw_paid else "20 灵晶"
+	var available := _draw_paid or (_crystal >= _draw_cost() and not _pool.is_empty())
+	var subtitle := "继续选卡" if _draw_paid else "%d 灵晶" % _draw_cost()
 	if _draw_tile.hot != available or _draw_tile.sub != subtitle:
 		_draw_tile.hot = available
 		_draw_tile.sub = subtitle
@@ -2820,15 +2826,20 @@ func _show_draw(v: bool) -> void:
 				MenuUI.Motion.reject_button(_draw_tile)
 				_toast("本局卡池已空")
 				return
-			if _crystal < 20:
+			var cost := _draw_cost()
+			if _crystal < cost:
 				MenuUI.Motion.reject_button(_draw_tile)
-				_toast("灵晶不足，不足以抽卡（一次要 20）")
+				_toast("灵晶不足，不足以抽卡（一次要 %d）" % cost)
 				return
 			_build_draw()
-			_crystal -= 20
+			_crystal -= cost
+			_draw_last_cost = cost
+			_draw_paid_count += 1
 			_update_crystal()
 			_roll_draw()
 			_draw_paid = true
+		if _draw_view != null:
+			_draw_view.set_charge_text("已付 %d · 下一手 %d 灵晶" % [_draw_last_cost, _draw_cost()] if _draw_paid else "抽卡 · %d 灵晶" % _draw_cost())
 		_hide_aug_pick()
 		_hide_trea()
 		_hide_god_pick()

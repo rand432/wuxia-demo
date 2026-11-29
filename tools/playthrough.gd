@@ -281,7 +281,7 @@ func _process(dt: float) -> void:
 		if b._trea_layer != null and b._trea_layer.visible:
 			wait_trea = 8
 		return
-	if b._draw_tile != null and b._draw_tile.visible and b._crystal >= 20 and not b._pool.is_empty():
+	if b._draw_tile != null and b._draw_tile.visible and b._crystal >= b._draw_cost() and not b._pool.is_empty():
 		b._show_draw(true)
 		if b._draw_layer != null and b._draw_layer.visible:
 			wait_draw = 8
