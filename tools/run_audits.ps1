@@ -65,6 +65,8 @@ $names += 'decisions'
 $names += 'station'
 $names += 'merge_fx'
 $names += 'blade_trace'
+$names += 'draw_price'
+$names += 'gesture_branches'
 if ($Only.Count -gt 0) { $names = $Only }
 $results = @()
 foreach ($name in $names) {
