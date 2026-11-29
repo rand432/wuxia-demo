@@ -29,6 +29,14 @@ var waves: Array = []
 var wave_cur: Dictionary = {}
 var tracked_wave := -1
 var wall_start := 0
+var hold_result := 0.0
+var exit_action := "none"
+var end_logged := false
+var result_hold_t := 0.0
+var result_seen := false
+var left_scene := false
+var exit_t := 0.0
+var final_win := false
 var boss_prev_hp := -1.0
 var boss_hits := 0
 var boss_dmg := 0.0
@@ -69,6 +77,10 @@ func _ready() -> void:
 			restrict_strength = arg.get_slice("=", 1).to_lower() == "true"
 		if arg.begins_with("--str-policy="):
 			str_policy = arg.get_slice("=", 1)
+		if arg.begins_with("--hold-result-seconds="):
+			hold_result = clampf(float(arg.get_slice("=", 1)), 0.0, 30.0)
+		if arg.begins_with("--exit-action="):
+			exit_action = arg.get_slice("=", 1)
 	seed(audit_seed)
 	GS.ensure_loaded()
 	GS.skill_lv["zhujue"] = audit_basic_skill_level # 仅隔离测试，可保存到本次隔离目录。
@@ -148,25 +160,49 @@ func _process(dt: float) -> void:
 			_log("[WARN] L%d 教学目标无效" % lv)
 		b._tut._on_pressed(); return
 	if b._run_over:
-		done = true
-		var win: bool = b._run_cleared
-		_finalize_wave(t, win, false)
-		_log_boss_end()
-		_log_pace(t, win)
-		_log("[WALL] L%d %dms" % [lv, Time.get_ticks_msec() - wall_start])
-		_log("[END] L%d %s t=%.0fs wave=%d/%d kills=%d hp=%d/%d unlock=%d" % [
-			lv, "WIN" if win else "LOSE", t, int(b._core.wave), b._max_wave, int(b._kills),
-			int(float(b._core.hero.get("hp", 0.0))), int(float(b._core.hero.get("hp_max", 1.0))), LS.max_unlocked])
-		_log("[DECISION] L%d str=%d draws=%d gods=%d trea=%d enc_done=%d wen_in=%d wen_out=%d cards=%d" % [lv, int(b._str_lv), int(b._dbg_draws), int(b._dbg_gods), int(b._trea_charge), int(b._q_done), int(b._dbg_wen_in), int(b._dbg_wen_out), b._cards.size()])
-		_log("[FAMILY] L%d combos=%d shiny=%s" % [lv, b._ancestor_combos.size(), str(b._family_shiny_done)])
-		_log("[BASIC_FAMILY] L%d stars=%d tiers=%s" % [lv, audit_basic_family_stars, str(b._ancestor_combos.filter(func(ar): return str(ar.get("ancestor", "")) == "zhujue").map(func(ar): return int(ar["tier"])))])
-		_log("[QUEST_RESULT] L%d done=%d fail=%d giveup=%d" % [lv, b._q_done, b._q_fail, b._q_giveup])
-		_log("[CURIO_RESULT] L%d uses=%d" % [lv, b._curio_uses])
-		_log("[RARE_RESULT] L%d taken=%s" % [lv, str(b._rare_taken.keys())])
-		_log("[SKILL_RESULT] L%d roles=%s backwash=%s" % [lv, str(b._skills.map(func(sk): return str(sk["aid"]))), str(b._acquired.has("shiny_backwash"))])
-		if not win:
-			failures += 1
-		_finish(); return
+		if not end_logged:
+			end_logged = true
+			final_win = b._run_cleared
+			_finalize_wave(t, final_win, false)
+			_log_boss_end()
+			_log_pace(t, final_win)
+			_log("[WALL] L%d %dms" % [lv, Time.get_ticks_msec() - wall_start])
+			_log("[END] L%d %s t=%.0fs wave=%d/%d kills=%d hp=%d/%d unlock=%d" % [
+				lv, "WIN" if final_win else "LOSE", t, int(b._core.wave), b._max_wave, int(b._kills),
+				int(float(b._core.hero.get("hp", 0.0))), int(float(b._core.hero.get("hp_max", 1.0))), LS.max_unlocked])
+			_log("[DECISION] L%d str=%d draws=%d gods=%d trea=%d enc_done=%d wen_in=%d wen_out=%d cards=%d" % [lv, int(b._str_lv), int(b._dbg_draws), int(b._dbg_gods), int(b._trea_charge), int(b._q_done), int(b._dbg_wen_in), int(b._dbg_wen_out), b._cards.size()])
+			_log("[FAMILY] L%d combos=%d shiny=%s" % [lv, b._ancestor_combos.size(), str(b._family_shiny_done)])
+			_log("[BASIC_FAMILY] L%d stars=%d tiers=%s" % [lv, audit_basic_family_stars, str(b._ancestor_combos.filter(func(ar): return str(ar.get("ancestor", "")) == "zhujue").map(func(ar): return int(ar["tier"])))])
+			_log("[QUEST_RESULT] L%d done=%d fail=%d giveup=%d" % [lv, b._q_done, b._q_fail, b._q_giveup])
+			_log("[CURIO_RESULT] L%d uses=%d" % [lv, b._curio_uses])
+			_log("[RARE_RESULT] L%d taken=%s" % [lv, str(b._rare_taken.keys())])
+			_log("[SKILL_RESULT] L%d roles=%s backwash=%s" % [lv, str(b._skills.map(func(sk): return str(sk["aid"]))), str(b._acquired.has("shiny_backwash"))])
+			if not final_win:
+				failures += 1
+			if hold_result <= 0.0:
+				done = true
+				_finish(); return
+			result_hold_t = 0.0
+		# 录制收尾：等结果面板实际出现并停留，再导航/退出，尾帧落在目标页面
+		result_hold_t += dt
+		if b._result_layer != null and not result_seen:
+			result_seen = true
+			_log("[REC] result_ui t=%.1f action=%s" % [t, exit_action])
+		if not left_scene and result_hold_t >= hold_result:
+			left_scene = true
+			# 先挂 SceneTree 计时器，再切场景；切场景后本节点会被释放，get_tree() 不可再用
+			var timer := get_tree().create_timer(2.0)
+			var final_code := 0 if final_win else 1
+			timer.timeout.connect(func() -> void:
+				print("[REC] quit")
+				Engine.get_main_loop().quit(final_code))
+			if exit_action == "home" and b._result_layer != null:
+				b._leave_result(false)
+			elif exit_action == "replay" and b._result_layer != null:
+				b._leave_result(true)
+			_log("[REC] exit action=%s t=%.1f" % [exit_action, t])
+			exit_t = t
+		return
 	if t > timeout_seconds:
 		done = true
 		failures += 1
