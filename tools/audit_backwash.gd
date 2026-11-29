@@ -20,6 +20,12 @@ func _run() -> void:
 		c.set_process(false)
 		b._curio_id = ""
 		b._skills.clear()
+		c.set_wave(14)
+		c.wave_reset_quota()
+		c._spawn_foe()
+		c._wave_spawned = c._wave_quota
+		b._schedule_tick(0.0)
+		assert(b._wave_issued.has(14) and not b._rewarded_waves.has(14))
 		c.set_wave(20)
 		c.boss_required = true
 		if boss_present:
@@ -45,6 +51,7 @@ func _run() -> void:
 		b._wave_clock = 99.0
 		b._process(0.0)
 		assert(c.wave == 16 and not b._run_over)
+		assert(b._withdrawn_waves.has(14) and not b._rewarded_waves.has(14))
 		# 再次达到末波：必须重新出首领，打倒前不能提前通关。
 		c.set_wave(20)
 		c.wave_reset_quota()

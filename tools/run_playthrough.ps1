@@ -59,5 +59,14 @@ if ($reuse) {
 }
 $engineArgs = @()
 if (-not $Windowed) { $engineArgs += '--headless' }
-& $Godot @engineArgs --path $auditPath res://tools/playthrough.tscn --fixed-fps 60 -- "--start-level=$StartLevel" "--end-level=$EndLevel" "--timeout-seconds=$TimeoutSeconds" "--curio-id=$Curio" "--curio-level=$CurioLevel" "--basic-skill-level=$BasicSkillLevel" "--basic-family-stars=$BasicFamilyStars" "--backwash-at-final=$($BackwashAtFinal.IsPresent)" "--seed=$Seed" "--restrict-strength=$($RestrictStrength.IsPresent)" "--str-policy=$StrPolicy" 2>&1 | Out-String
-exit $LASTEXITCODE
+$engineOutput = & $Godot @engineArgs --path $auditPath res://tools/playthrough.tscn --fixed-fps 60 -- "--start-level=$StartLevel" "--end-level=$EndLevel" "--timeout-seconds=$TimeoutSeconds" "--curio-id=$Curio" "--curio-level=$CurioLevel" "--basic-skill-level=$BasicSkillLevel" "--basic-family-stars=$BasicFamilyStars" "--backwash-at-final=$($BackwashAtFinal.IsPresent)" "--seed=$Seed" "--restrict-strength=$($RestrictStrength.IsPresent)" "--str-policy=$StrPolicy" 2>&1 | Out-String
+$engineExit = $LASTEXITCODE
+Write-Output $engineOutput
+if ($engineExit -ne 0) { exit $engineExit }
+$wins = @([regex]::Matches($engineOutput, '(?m)^\[END\] L(\d+) WIN\b') | ForEach-Object { [int]$_.Groups[1].Value })
+$expected = $StartLevel..$EndLevel
+if (($wins -join ',') -ne ($expected -join ',') -or $engineOutput -notmatch '(?m)^\[ALL\] ') {
+    Write-Output ("ERROR: 通关日志不完整，预期关卡 [{0}]，实际胜利 [{1}]" -f ($expected -join ','), ($wins -join ','))
+    exit 10
+}
+exit 0

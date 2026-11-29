@@ -2307,13 +2307,15 @@ func clear_champion() -> void:
 			foes.remove_at(i)
 	champion = 0
 const CHALLENGE_DEFEAT_SOUNDS := ["challenge_coin_drop", "bell", "paper", "chest"]
+const COMBO_MARK_SFX_GAP_MS := 220
+const COIN_DROP_SFX_GAP_MS := 105
 var _death_sfx_t := 0.0
 
 func _death_sfx(foe: Dictionary) -> void:
 	# 连杀递进：连得越多，死的音越高（割草时一串往上走的音阶）；再加一点随机免得机械
 	var pt := clampf(0.92 + float(mini(_combo, 14)) * 0.035, 0.92, 1.42) * randf_range(0.99, 1.03)
 	if _combo > 0 and _combo % 10 == 0:
-		Audio.sfx("combo_mark", -10.0, clampf(1.0 + 0.06 * float(_combo / 10), 1.0, 1.8), 220)
+		Audio.sfx("combo_mark", -10.0, clampf(1.0 + 0.06 * float(_combo / 10), 1.0, 1.8), COMBO_MARK_SFX_GAP_MS)
 	var challenge := int(foe.get("chal", -1))
 	if bool(foe.get("boss", false)) and (challenge < 0 or challenge == 4):
 		Audio.sfx("hit_heavy", -1.0, 0.72, 120)
@@ -2503,7 +2505,7 @@ func _kill_foe(f: Dictionary) -> void:
 	coin_drop.emit(coins, Vector2(float(f["x"]), float(f["y"])))
 	# 连杀不再在每只怪头上飘字（那是刷屏）：只留屏幕中上那行大字
 	if coins > 0:
-		Audio.sfx("coin", -17.0, 1.0, 105)
+		Audio.sfx("coin", -17.0, 1.0, COIN_DROP_SFX_GAP_MS)
 	if kind != "normal" and kind != "coin":
 		special.emit(kind, coins, Vector2(float(f["x"]), float(f["y"])))
 	kill.emit(1)

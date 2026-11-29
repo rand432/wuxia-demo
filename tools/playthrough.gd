@@ -116,6 +116,12 @@ func _start() -> void:
 	observed_wave = int(b._core.wave)
 	audit_backwash_used = false
 	t = 0.0; cd = 0.0; wait_draw = 0; wait_trea = 0; done = false
+	end_logged = false
+	result_hold_t = 0.0
+	result_seen = false
+	left_scene = false
+	exit_t = 0.0
+	final_win = false
 	waves = []
 	wave_cur = {}
 	tracked_wave = int(b._core.wave)

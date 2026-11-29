@@ -87,6 +87,23 @@ func _process(_dt: float) -> bool:
 	_check("撤怪不计击杀", int(b._kills) == kills0)
 	_check("回潮标记撤怪波次", bool(b._withdrawn_waves.get(5, false)))
 	_check("撤怪不发清波奖", not bool(b._rewarded_waves.get(5, false)))
+	# 重刷同一波时，旧批次的撤场状态不得吞掉真实清波奖。
+	core.set_wave(5); core.wave_reset_quota()
+	var replayed: Dictionary = core._spawn_foe("normal", 1.0, 1.0)
+	core._wave_spawned = core._wave_quota
+	b._schedule_tick(0.0)
+	_check("重刷第五波投放后仍等新怪击败", not b._rewarded_waves.has(5) and core.wave_alive(5) == 1)
+	core._kill_foe(replayed)
+	var wen_after_replay_kill: int = b._wen
+	b._schedule_tick(0.0)
+	_check("重刷后真实清波可领原先未领的奖励", b._rewarded_waves.has(5) and b._wen > wen_after_replay_kill)
+	var wen_after_replay_clear: int = b._wen
+	b._schedule_tick(0.0)
+	_check("重刷波清波奖只发一次", b._wen == wen_after_replay_clear)
+	core.set_wave(4); core.wave_reset_quota()
+	core._wave_spawned = core._wave_quota
+	b._schedule_tick(0.0)
+	_check("回潮前已清过的波不会再领清波奖", b._wen == wen_after_replay_clear)
 	# C2. 倒地后跳波时，留场的旧怪和当波怪都被撤下。
 	core.foes.clear()
 	core.set_wave(6); core.wave_reset_quota()

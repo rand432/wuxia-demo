@@ -9,7 +9,7 @@ func _initialize() -> void:
 		return
 	call_deferred("_run")
 
-func _audit_defeat_audio() -> bool:
+func _audit_defeat_audio(staggered := false) -> bool:
 	var battle = Battle.instantiate()
 	root.add_child(battle)
 	battle.set_process(false)
@@ -22,17 +22,28 @@ func _audit_defeat_audio() -> bool:
 		assert(core.spawn_challenge(kind, 1) == 1)
 	for player in Audio._sfx_active.duplicate():
 		player.finished.emit()
+	Audio._last_sfx_msec.clear()
+	Audio.reset_sfx_stats()
 	var foes: Array = core.foes.duplicate()
-	for foe in foes:
-		core._kill_foe(foe)
+	var started := Time.get_ticks_msec()
+	for i in foes.size():
+		if staggered and i == 1:
+			OS.delay_msec(core.COIN_DROP_SFX_GAP_MS + 1)
+		core._kill_foe(foes[i])
+	var elapsed := Time.get_ticks_msec() - started
 	assert(core.kills_total == foes.size())
-	var cues := {}
-	for player in Audio._sfx_active:
-		if player.stream != null:
-			var key: String = player.stream.resource_path.get_file().get_basename()
-			cues[key] = int(cues.get(key, 0)) + 1
-	for key in ["foe_down", "combo_mark", "coin", "challenge_coin_drop", "bell", "paper", "chest"]:
+	var cues: Dictionary = Audio.sfx_stats()["per_key"]
+	for key in ["foe_down", "challenge_coin_drop", "bell", "paper", "chest"]:
 		assert(cues.get(key, 0) == 1, "%s: %s" % [key, str(cues)])
+	var gap_by_key := {"coin": core.COIN_DROP_SFX_GAP_MS, "combo_mark": core.COMBO_MARK_SFX_GAP_MS}
+	for key in gap_by_key:
+		var played := int(cues.get(key, 0))
+		assert(played >= 1 and (played - 1) * int(gap_by_key[key]) <= elapsed,
+			"%s: played=%d elapsed=%dms" % [key, played, elapsed])
+	if staggered:
+		assert(int(cues.get("coin", 0)) >= 2, "Coin should be audible again after its playback interval")
+	print("[CHALLENGE_AUDIO] staggered=%s elapsed=%dms coin=%d combo=%d" % [
+		str(staggered), elapsed, cues.get("coin", 0), cues.get("combo_mark", 0)])
 	assert(not cues.has("fall_down"))
 	battle.queue_free()
 	return true
@@ -195,6 +206,8 @@ func _run() -> void:
 	LS.ensure_loaded()
 	LS.current_level = 6
 	assert(_audit_defeat_audio())
+	await process_frame
+	assert(_audit_defeat_audio(true))
 	await process_frame
 	var cap_test = Battle.instantiate()
 	root.add_child(cap_test)
