@@ -4,9 +4,9 @@ const GS := preload("res://shared/game_state.gd")
 const Audio := preload("res://shared/audio.gd")
 class Probe extends "res://kushou/battle_ui.gd":
 	var lines := 0
-	func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley: bool, vmul: float) -> void:
+	func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley: bool, vmul: float, present := true) -> void:
 		lines += 1
-		super._feiren_line(origin, d, base, pierce, volley, vmul)
+		super._feiren_line(origin, d, base, pierce, volley, vmul, present)
 
 func _initialize() -> void:
 	if not OS.get_user_data_dir().replace("\\", "/").ends_with("wuxia-regression"):
@@ -116,7 +116,11 @@ func _run() -> void:
 	assert(return_blade["age"] > return_blade["leg"] and return_blade["age"] < return_blade["duration"])
 	b._fx_front._process(0.24)
 	assert(b._fx_front.skill_blades.is_empty() and b._fx_front.skill_bursts.is_empty())
-	b._feiren_line(c.hero_pos, Vector2.UP, 100.0, 1, true, 1.0)
+	b._anc_mod["qingluan"] = {"knife": 23}
+	lines = b.lines
+	b._cast_feiren(1.2)
+	assert(b.lines - lines == 24 and b._fx_front.skill_blades.size() == 12)
+	assert(b._fx_front.skill_blades.front()["target"].x < c.hero_pos.x and b._fx_front.skill_blades.back()["target"].x > c.hero_pos.x)
 	b._end_run(false)
 	assert(b._fx_front.skill_blades.is_empty() and b._fx_front.skill_bursts.is_empty())
 	b.queue_free()

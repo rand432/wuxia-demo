@@ -14,6 +14,7 @@ const BattleArt := preload("res://kushou/battle_art.gd")
 const UI_FONT := preload("res://fonts/ink.ttf")
 const HERO_OUTLINE := preload("res://kushou/hero_outline.gdshader")
 const SKILL_POSE_TIME := 0.36
+const SKILL_RELEASE_POSE_TIME := 0.12
 const MAX_PENDING_SKILL_POSES := 4
 
 var role := "player"
@@ -51,7 +52,8 @@ var _cast_time := 0.0
 var skill_atlas: Texture2D
 var _skill_row := -1
 var _skill_facing := 1.0
-var _pending_skill_poses: Array[Vector2i] = [] # 图集行号、水平朝向。
+var _pending_skill_poses: Array[Dictionary] = []
+var _skill_release := Callable()
 var _windup := 0.0
 var _attack_direction := Vector2.RIGHT
 var _attack_reach := 13.0
@@ -419,35 +421,46 @@ func set_ram_roll(progress: float) -> void:
 		_sprite.visible = progress < 0.0
 	queue_redraw()
 
-func play_skill_cast(row: int, direction: Vector2) -> void:
-	if role != "player" or _frame_atlas == null or _death_t >= 0.0:
+func play_skill_cast(row: int, direction: Vector2, release := Callable()) -> void:
+	if role != "player" or _death_t >= 0.0:
 		return
 	var in_skill_pose := _cast_time > 0.0 and _skill_row >= 0
-	if row < 0 or skill_atlas == null:
-		if not in_skill_pose:
+	if row < 0 or _frame_atlas == null or skill_atlas == null:
+		if _frame_atlas != null and not in_skill_pose:
 			play_cast(direction)
+		if release.is_valid():
+			release.call()
 		return
-	var facing := int(_dir) if absf(direction.x) <= 0.05 else (1 if direction.x > 0.0 else -1)
-	var pose := Vector2i(row, facing)
+	var facing := _dir if absf(direction.x) <= 0.05 else signf(direction.x)
+	var pose := {"row": row, "facing": facing, "release": release}
 	if not in_skill_pose:
 		_begin_skill_pose(pose)
 	elif _pending_skill_poses.size() < MAX_PENDING_SKILL_POSES:
 		_pending_skill_poses.append(pose)
+	elif release.is_valid():
+		release.call()
 
 
-func _begin_skill_pose(pose: Vector2i) -> void:
-	_skill_row = pose.x
-	_skill_facing = float(pose.y)
+func _begin_skill_pose(pose: Dictionary) -> void:
+	_skill_row = int(pose["row"])
+	_skill_facing = float(pose["facing"])
+	_skill_release = pose["release"]
 	_cast_time = SKILL_POSE_TIME
 
 
 func _advance_cast_pose(delta: float) -> void:
 	while _cast_time > 0.0:
+		if _ram_roll >= 0.0 and _skill_row != BattleArt.HERO_SKILL_ROWS["gundilong"]:
+			return
 		# 连续施法时缩短重叠展示，动画计时与伤害、冷却独立。
 		var speed := 1.75 if not _pending_skill_poses.is_empty() else 1.0
 		var seconds_left := _cast_time / speed
+		_cast_time = maxf(0.0, _cast_time - minf(delta, seconds_left) * speed)
+		if _skill_release.is_valid() and _cast_time <= SKILL_POSE_TIME - SKILL_RELEASE_POSE_TIME:
+			var release := _skill_release
+			_skill_release = Callable()
+			release.call()
 		if delta < seconds_left:
-			_cast_time -= delta * speed
 			return
 		delta -= seconds_left
 		if _pending_skill_poses.is_empty():
@@ -459,6 +472,7 @@ func _advance_cast_pose(delta: float) -> void:
 func cancel_cast_poses() -> void:
 	_cast_time = 0.0
 	_skill_row = -1
+	_skill_release = Callable()
 	_pending_skill_poses.clear()
 
 

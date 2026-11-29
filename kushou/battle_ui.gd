@@ -32,6 +32,8 @@ const GodPortraits := preload("res://shared/god_portraits.gd")
 const PortraitMotion := preload("res://shared/god_portrait_motion.gd")
 var _invocation_portrait: PortraitMotion
 var _skill_pose_direction := Vector2.ZERO
+var _collect_feiren_presentation := false
+var _staged_feiren_launches: Array[Callable] = []
 var _entry_art: Dictionary = {}
 var _entry_cards_ready := false
 var _god_portraits: Dictionary = {}
@@ -5586,8 +5588,14 @@ const SKILL_TINT := {
 }
 
 func _skill_cast_juice(aid: String = "") -> void:
+	var release := Callable()
+	if aid == "qingluan" and not _staged_feiren_launches.is_empty():
+		release = _release_feiren_visuals.bind(_staged_feiren_launches, int(_core._enemy_attack_epoch))
+		_staged_feiren_launches = []
 	if _hero_token != null:
-		_hero_token.play_skill_cast(int(BattleArt.HERO_SKILL_ROWS.get(aid, -1)), _skill_pose_direction)
+		_hero_token.play_skill_cast(int(BattleArt.HERO_SKILL_ROWS.get(aid, -1)), _skill_pose_direction, release)
+	elif release.is_valid():
+		release.call()
 	var tint: Color = SKILL_TINT.get(_cast_dtype, Color(1.0, 0.94, 0.80))
 	if _fx_front != null:
 		_fx_front.spawn_cast_seal(_hero_screen() - FIELD_POS, tint)
@@ -6814,10 +6822,13 @@ func _tick_skills(dt: float) -> void:
 			var mp_before := _mp
 			if free_cast:
 				_mp = maxf(_mp_max, _skill_mana_cost(sk))
+			_collect_feiren_presentation = str(sk["aid"]) == "qingluan"
 			_cast_skill(i)
+			_collect_feiren_presentation = false
 			if free_cast:
 				_mp = mp_before
 			if not _skill_batch_active(epoch):
+				_staged_feiren_launches.clear()
 				return
 			if float(sk["cd_t"]) > cd_before + 0.01:
 				if _curio_id == "dingfengzhu" and _curio_lv >= 3:
@@ -8422,6 +8433,7 @@ func _stop_hero_dash() -> void:
 
 func _clear_skill_motion() -> void:
 	_stop_hero_dash()
+	_staged_feiren_launches.clear()
 	if is_instance_valid(_fx_front):
 		_fx_front.clear_skill_actions()
 
@@ -8592,16 +8604,19 @@ func _cast_feiren(mul: float) -> void:
 	if dir.length() < 1.0:
 		dir = Vector2(0, -1)
 	dir = dir.normalized()
+	var visible_knives := mini(knives, AttackFx.MAX_SKILL_BLADES)
+	var first_visible := floori(float(knives - visible_knives) * 0.5)
 	for k in knives:
 		if not _skill_batch_active(epoch):
 			return
 		var ang := dir.angle() + (float(k) - float(knives - 1) * 0.5) * 0.16
-		_feiren_line(hp0, Vector2(cos(ang), sin(ang)), base, pierce, volley, vmul)
+		var present := k >= first_visible and k < first_visible + visible_knives
+		_feiren_line(hp0, Vector2(cos(ang), sin(ang)), base, pierce, volley, vmul, present)
 		if not _skill_batch_active(epoch):
 			return
 	Aud.sfx("slash_light", -8.0)
 
-func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley: bool, vmul: float) -> void:
+func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley: bool, vmul: float, present := true) -> void:
 	if _core == null:
 		return
 	var epoch: int = _core._enemy_attack_epoch
@@ -8645,7 +8660,7 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 				_core._kill_foe(f2)
 			if not _skill_batch_active(epoch):
 				return
-	if _fx_front != null:
+	if present and _fx_front != null:
 		var reach := minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN
 		var hand := Vector2(-19.0 if _skill_pose_direction.x < 0.0 else 19.0, -46.0)
 		var launch := origin + hand
@@ -8654,7 +8669,17 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 			var last: Dictionary = hits[n - 1]["f"]
 			hit_pos = Vector2(float(last["x"]), float(last["y"]) - 33.0)
 		var tip := origin + d * reach - Vector2(0.0, 39.0)
-		_fx_front.spawn_skill_blade(launch, tip, volley and n > 0, hit_pos)
+		var show_blade: Callable = _fx_front.spawn_skill_blade.bind(launch, tip, volley and n > 0, hit_pos)
+		if _collect_feiren_presentation:
+			_staged_feiren_launches.append(show_blade)
+		else:
+			show_blade.call()
+
+func _release_feiren_visuals(launches: Array[Callable], epoch: int) -> void:
+	if not _skill_batch_active(epoch):
+		return
+	for launch in launches:
+		launch.call()
 
 # ---------------- 万刃（苏青鸾炫卡） ----------------
 func _enable_wanren() -> void:

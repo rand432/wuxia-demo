@@ -7,7 +7,7 @@ const Audio := preload("res://shared/audio.gd")
 
 class FeirenProbe extends "res://kushou/battle_ui.gd":
 	var captured := 0.0
-	func _feiren_line(_origin: Vector2, _d: Vector2, base: float, _pierce: int, _volley: bool, _vmul: float) -> void:
+	func _feiren_line(_origin: Vector2, _d: Vector2, base: float, _pierce: int, _volley: bool, _vmul: float, _present := true) -> void:
 		captured = base
 
 func _initialize() -> void:

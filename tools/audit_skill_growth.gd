@@ -8,7 +8,7 @@ class CoreProbe extends RefCounted:
 	var foes := [{"hp": 1000.0, "x": 0.0, "y": -100.0}]
 class BattleProbe extends "res://kushou/battle_ui.gd":
 	var captured := 0.0
-	func _feiren_line(_origin: Vector2, _d: Vector2, base: float, _pierce: int, _volley: bool, _vmul: float) -> void:
+	func _feiren_line(_origin: Vector2, _d: Vector2, base: float, _pierce: int, _volley: bool, _vmul: float, _present := true) -> void:
 		captured = base
 func _initialize() -> void:
 	var battle := BattleProbe.new()

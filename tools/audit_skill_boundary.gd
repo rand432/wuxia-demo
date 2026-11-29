@@ -57,15 +57,29 @@ func _audit_cast_poses() -> bool:
 	assert(is_equal_approx(b._mp, 1000.0 - mana_cost))
 	assert(b._skills.all(func(skill): return skill["cd_t"] > 0.0))
 	assert(token._skill_row == 0 and token._pending_skill_poses.size() == 4)
+	assert(b._fx_front.skill_blades.is_empty())
 	assert(token.skill_atlas.get_size() == Vector2(512, 640))
 	# 普通出剑和朝向变化不覆盖正在播放的专属动作；长帧只消耗旧计时。
 	var frames := {}
+	var first_blade_pose := -1
 	for tick in range(78):
 		token.play_attack(Vector2.LEFT * 20.0)
 		token._process(1.0 / 60.0)
+		if first_blade_pose < 0 and not b._fx_front.skill_blades.is_empty():
+			first_blade_pose = token._skill_row
 		if token._sprite.texture == token.skill_atlas:
 			frames[token._frame_index] = true
 	assert(frames.keys() == range(20) and token._sprite.texture == token._frame_atlas)
+	assert(first_blade_pose == 2)
+	var released := []
+	token.play_skill_cast(2, Vector2.RIGHT, func(): released.append(true))
+	token.set_ram_roll(0.5)
+	token._process(0.18)
+	assert(released.is_empty())
+	token.set_ram_roll(-1.0)
+	token._process(0.18)
+	assert(released.size() == 1)
+	token.cancel_cast_poses()
 	for boundary in ["long_frame", "down", "backwash", "result"]:
 		token.play_skill_cast(3, Vector2.LEFT)
 		token.play_skill_cast(2, Vector2.RIGHT)

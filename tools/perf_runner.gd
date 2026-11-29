@@ -3,12 +3,15 @@ const Iso := preload("res://tools/test_isolation.gd")
 const BATTLE := preload("res://kushou/battle_ui.tscn")
 const LS := preload("res://shared/level_state.gd")
 const GS := preload("res://shared/game_state.gd")
+const BattleArt := preload("res://kushou/battle_art.gd")
 
 var b = null
 var scenario := "normal"
 var duration := 30.0
 var warm := 4.0
 var run_seed := 20261116
+var level := 6
+var blade_count := 1
 var t := 0.0
 var samples: Array[float] = []
 var first_samples: Array[float] = []
@@ -16,6 +19,9 @@ var peak_live := 0
 var peak_nodes := 0
 var peak_fx_live := 0
 var peak_fx_pool := 0
+var peak_skill_blades := 0
+var peak_skill_bursts := 0
+var mixed_skill_frames := 0
 var load_ms := 0.0
 var done := false
 var prime_cd := 0.0
@@ -41,10 +47,12 @@ func _ready() -> void:
 		if arg.begins_with("--duration="): duration = clampf(float(arg.get_slice("=", 1)), 5.0, 120.0)
 		if arg.begins_with("--warm="): warm = clampf(float(arg.get_slice("=", 1)), 0.0, 20.0)
 		if arg.begins_with("--seed="): run_seed = int(arg.get_slice("=", 1))
+		if arg.begins_with("--level="): level = clampi(int(arg.get_slice("=", 1)), 5, 10)
+		if arg.begins_with("--blades="): blade_count = clampi(int(arg.get_slice("=", 1)), 1, 24)
 	process_mode = PROCESS_MODE_ALWAYS
 	seed(run_seed)
 	LS.ensure_loaded()
-	LS.current_level = 6
+	LS.current_level = level
 	GS.ensure_loaded()
 	var t0 := Time.get_ticks_usec()
 	b = BATTLE.instantiate()
@@ -62,6 +70,8 @@ func _ready() -> void:
 	if b._core != null:
 		b._core.hero["hp_max"] = 1000000.0
 		b._core.hero["hp"] = 1000000.0
+	if scenario == "skill_swarm":
+		_prepare_skill_swarm()
 	print("[PERF] start scenario=" + scenario + " project=" + OS.get_user_data_dir())
 
 func _process(dt: float) -> void:
@@ -88,6 +98,19 @@ func _process(dt: float) -> void:
 	peak_nodes = maxi(peak_nodes, get_tree().get_node_count())
 	peak_fx_live = maxi(peak_fx_live, b._frame_fx_live)
 	peak_fx_pool = maxi(peak_fx_pool, b._frame_fx_pool.size())
+	if scenario == "skill_swarm":
+		var blades: int = b._fx_front.skill_blades.size()
+		var bursts: int = b._fx_front.skill_bursts.size()
+		peak_skill_blades = maxi(peak_skill_blades, blades)
+		peak_skill_bursts = maxi(peak_skill_bursts, bursts)
+		if blades > 0:
+			var other_skill := b._hero_token._ram_roll >= 0.0
+			for burst: Dictionary in b._fx_front.skill_bursts:
+				if float(burst["age"]) >= 0.0 and int(burst["row"]) != BattleArt.SkillFrame.BLADE_IMPACT:
+					other_skill = true
+					break
+			if other_skill:
+				mixed_skill_frames += 1
 	if not scenario.is_empty() and scenario != "normal":
 		prime_cd -= dt
 		if prime_cd <= 0.0:
@@ -104,12 +127,26 @@ func _process(dt: float) -> void:
 		_report()
 		get_tree().quit(0)
 
+func _prepare_skill_swarm() -> void:
+	b._core.attr_set_base("mp", 2000.0)
+	b._mp = 2000.0
+	for aid in LS.god_ids():
+		b._grant_ancestor(aid)
+		if not b.SKILL_DEFS.has(aid):
+			continue
+		var skill: Dictionary = b.SKILL_DEFS[aid].duplicate()
+		skill.merge({"aid": aid, "cd_t": 0.0}, true)
+		b._skills.append(skill)
+	b._anc_mod["liuqingqing"] = {"aura": 1.0}
+	if blade_count > 1:
+		b._anc_mod["qingluan"] = {"knife": blade_count - 1, "volley": 1.0, "pierce": 2.0}
+
 func _prime() -> void:
 	if b == null or b._core == null:
 		return
 	var core = b._core
 	match scenario:
-		"swarm":
+		"swarm", "skill_swarm":
 			if core.foes.size() < 34:
 				core._spawn_foe("normal", 1.0, 1.0)
 			elif core.foes.size() < 40:
@@ -147,3 +184,6 @@ func _report() -> void:
 		_pct(samples, 1.0), warm + float(max_i) / 60.0, over, over50, _pct(first_samples, 1.0), load_ms])
 	print("[PERF] peak_live=%d peak_nodes=%d peak_fx_live=%d peak_fx_pool=%d core_wave=%d kills=%d" % [
 		peak_live, peak_nodes, peak_fx_live, peak_fx_pool, int(b._core.wave), int(b._kills)])
+	if scenario == "skill_swarm":
+		print("[PERF] level=%d configured_blades=%d peak_skill_blades=%d peak_skill_bursts=%d mixed_skill_frames=%d" % [
+			level, blade_count, peak_skill_blades, peak_skill_bursts, mixed_skill_frames])
