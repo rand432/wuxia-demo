@@ -35,6 +35,9 @@ var boss_dmg := 0.0
 var boss_log_at := -1.0
 var boss_max_seen := 0.0
 var boss_hero_hp := 0.0
+var boss_last_dtype := ""
+var boss_last_amt := 0.0
+var boss_last_t := 0.0
 
 func _ready() -> void:
 	if not OS.get_user_data_dir().replace("\\", "/").ends_with("wuxia-regression"):
@@ -315,6 +318,9 @@ func _track_boss(now: float) -> void:
 	if boss_prev_hp >= 0.0 and hp < boss_prev_hp:
 		boss_hits += 1
 		boss_dmg += boss_prev_hp - hp
+		boss_last_dtype = str(bf.get("last_dtype", ""))
+		boss_last_amt = boss_prev_hp - hp
+		boss_last_t = now
 	boss_prev_hp = hp
 	if boss_log_at < 0.0 or now - boss_log_at >= 1.0:
 		boss_log_at = now
@@ -329,10 +335,10 @@ func _log_boss_end() -> void:
 	var bf: Dictionary = b._core._boss_foe(false)
 	var hp := float(bf.get("hp", 0.0)) if not bf.is_empty() else boss_prev_hp
 	var hpm := float(bf.get("hp_max", 0.0)) if not bf.is_empty() else boss_max_seen
-	_log("[BOSS_END] L%d t=%.1f boss_hp=%.0f/%.0f hits=%d dmg=%.0f hero_hp=%.0f/%.0f str_lv=%d cards=%d wave=%d" % [
+	_log("[BOSS_END] L%d t=%.1f boss_hp=%.0f/%.0f hits=%d dmg=%.0f hero_hp=%.0f/%.0f str_lv=%d cards=%d wave=%d last_src=%s last_amt=%.0f last_t=%.1f" % [
 		lv, t, hp, hpm, boss_hits, boss_dmg,
 		boss_hero_hp if bf.is_empty() else float(b._core.hero.get("hp", 0.0)), float(b._core.hero.get("hp_max", 1.0)),
-		int(b._str_lv), b._cards.size(), int(b._core.wave)])
+		int(b._str_lv), b._cards.size(), int(b._core.wave), boss_last_dtype, boss_last_amt, boss_last_t])
 
 func _finalize_wave(now: float, win: bool, timed_out: bool) -> void:
 	if wave_cur.is_empty():
