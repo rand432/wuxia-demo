@@ -37,7 +37,7 @@ func _process(dt: float) -> bool:
 		for i in 6:
 			var f: Dictionary = c._spawn_foe("normal", 1.0, 1.0)
 			f["x"] = xs[i]
-			f["y"] = 210.0 + (i % 2) * 40.0
+			f["y"] = 360.0 + (i % 2) * 26.0
 			f["stop"] = 60.0
 			if i == 0: f["ranged"] = true
 			if i == 1: f["mage"] = true
@@ -45,10 +45,18 @@ func _process(dt: float) -> bool:
 			if i == 3: f["brute"] = true
 		for ci in 5:
 			c.spawn_challenge(ci, 1)
+		var chals := []
+		for fc in c.foes:
+			if fc.has("chal"):
+				chals.append(fc)
+		for idx in chals.size():
+			chals[idx]["x"] = 90.0 + float(idx) * 130.0
+			chals[idx]["y"] = 135.0 + float(idx % 2) * 28.0
+			chals[idx]["stop"] = 400.0
 		c.start_boss(LS.boss_tier(), "困兽·终焉")
 		b._boss_spawned = true
 		for f2 in c.foes:
-			if bool(f2.get("boss", false)): f2["y"] = 300.0; f2["x"] = 360.0
+			if bool(f2.get("boss", false)): f2["y"] = 270.0; f2["x"] = 360.0
 		print("[MONSTER][TEST] level=%d types=normal/ranged/mage/shield/brute/chal0-4/boss" % lv)
 	if not killed and t > 8.0:
 		killed = true
