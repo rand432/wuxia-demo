@@ -26,7 +26,9 @@ var audit_seed := 20261116
 var restrict_strength := false
 var str_policy := "aggressive"
 var enc_ignore := false
+var late_spend := false
 var _logged_ignored_encounter := false
+var _econ_last := 0.0
 var _logged_quest_completions := 0
 var waves: Array = []
 var wave_cur: Dictionary = {}
@@ -82,6 +84,8 @@ func _ready() -> void:
 			str_policy = arg.get_slice("=", 1)
 		if arg.begins_with("--enc-ignore="):
 			enc_ignore = arg.get_slice("=", 1).to_lower() == "true"
+		if arg.begins_with("--late-spend="):
+			late_spend = arg.get_slice("=", 1).to_lower() == "true"
 		if arg.begins_with("--hold-result-seconds="):
 			hold_result = clampf(float(arg.get_slice("=", 1)), 0.0, 30.0)
 		if arg.begins_with("--exit-action="):
@@ -158,6 +162,9 @@ func _process(dt: float) -> void:
 		_log("[SCENARIO] L%d force backwash from final wave=%d" % [lv, int(b._core.wave)])
 		b._backwash()
 	t += dt
+	if b != null and t - _econ_last >= 30.0:
+		_econ_last = t
+		print("[ECON30] t=%.0f wen=%d str=%d cards=%d kills=%d crystal=%d" % [t, int(b._wen), int(b._str_lv), b._cards.size(), int(b._kills), int(b._crystal)])
 	cd -= dt
 	if int(b._q_done) > _logged_quest_completions:
 		_logged_quest_completions = int(b._q_done)
@@ -288,6 +295,9 @@ func _process(dt: float) -> void:
 		elif str_policy == "low":
 			if b._wen >= b._str_batch_cost():
 				b._str_batch_upgrade()
+				return
+			if late_spend and b._run_time > 300.0 and b._wen >= b._str_cost():
+				b._on_str_tile()
 				return
 		elif b._wen >= b._str_cost():
 			if b._wen >= b._str_batch_cost():

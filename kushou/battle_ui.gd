@@ -35,7 +35,7 @@ var _skill_pose_direction := Vector2.ZERO
 var _collect_skill_presentation := false
 var _staged_skill_releases: Array[Callable] = []
 var _blade_trace_enabled := false
-var _blade_ctx: Dictionary = {}
+var _blade_lane := Vector2i(-1, 1)
 var _blade_trace: Array = []
 var _blade_timing: Array = []
 var _entry_art: Dictionary = {}
@@ -8700,24 +8700,29 @@ func _cast_feiren(mul: float) -> void:
 	dir = dir.normalized()
 	var visible_knives := mini(knives, AttackFx.MAX_SKILL_BLADES)
 	var first_visible := floori(float(knives - visible_knives) * 0.5)
+	var heading := dir.angle()
+	var previous_lane := _blade_lane
 	for k in knives:
 		if not _skill_batch_active(epoch):
 			return
-		var ang := dir.angle() + (float(k) - float(knives - 1) * 0.5) * 0.16
+		var ang := heading + (float(k) - float(knives - 1) * 0.5) * 0.16
 		var present := k >= first_visible and k < first_visible + visible_knives
-		_blade_ctx = {"cast": _blade_trace.size(), "k": k, "knives": knives, "visible": visible_knives}
+		_blade_lane = Vector2i(k, knives)
 		_feiren_line(hp0, Vector2(cos(ang), sin(ang)), base, pierce, volley, vmul, present)
+		_blade_lane = previous_lane
 		if not _skill_batch_active(epoch):
 			return
 	Aud.sfx("slash_light", -8.0)
 
 func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley: bool, vmul: float, present := true) -> void:
-	var _t0 := Time.get_ticks_usec()
 	if _core == null:
 		return
 	var epoch: int = _core._enemy_attack_epoch
 	if not _skill_batch_active(epoch):
 		return
+	var tracing := _blade_trace_enabled
+	var t0 := Time.get_ticks_usec() if tracing else 0
+	var lane := _blade_lane
 	var hits: Array = []
 	for f_v in _core.foes:
 		var f: Dictionary = f_v
@@ -8730,39 +8735,45 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 		if absf(rel.cross(d)) > FEIREN_HALF_W:
 			continue
 		hits.append({"f": f, "t": t})
-	var _t_scan := Time.get_ticks_usec()
+	var t_scan := Time.get_ticks_usec() if tracing else 0
 	hits.sort_custom(func(a, b) -> bool: return float(a["t"]) < float(b["t"]))
-	var _t_sort := Time.get_ticks_usec()
+	var t_sort := Time.get_ticks_usec() if tracing else 0
 	var pre_targets := []
-	for h in hits:
-		pre_targets.append(int((h["f"] as Dictionary).get("_tid", -1)))
+	if tracing:
+		for h in hits:
+			pre_targets.append(int((h["f"] as Dictionary).get("_tid", -1)))
 	var n := mini(pierce, hits.size())
 	var dealt := []
 	var killed := []
+	var back_dealt := []
+	var back_killed := []
+	var hit_us := 0
+	var kill_us := 0
 	var outward := PackedVector2Array()
 	var return_hits := PackedVector2Array()
-	var visible_count := int(_blade_ctx.get("visible", 1))
+	var visible_count := mini(lane.y, AttackFx.MAX_SKILL_BLADES)
 	# 大扇面保留所有可见刀身，命中火花优先跟随中央刀路，避免盖住怪物动作。
-	var knife_index := int(_blade_ctx.get("k", -1))
-	var knife_count := int(_blade_ctx.get("knives", 1))
-	var show_contacts := present and _fx_front != null and (knife_index < 0 or absf(float(knife_index) - float(knife_count - 1) * 0.5) <= 1.5)
+	var show_contacts := present and _fx_front != null and (lane.x < 0 or absf(float(lane.x) - float(lane.y - 1) * 0.5) <= 1.5)
 	for i in n:
 		var f: Dictionary = (hits[i] as Dictionary)["f"]
 		if not _core.foes.has(f) or float(f.get("hp", 0.0)) <= 0.0 or bool(f.get("_death_settled", false)) or float(f.get("dying", 0.0)) > 0.0:
 			continue
-		var _hp_before := float(f.get("hp", 0.0))
+		var hp_before := float(f["hp"]) if tracing else 0.0
+		var hit_started := Time.get_ticks_usec() if tracing else 0
 		_core._apply_dmg(f, base, "物理")
+		if tracing:
+			hit_us += Time.get_ticks_usec() - hit_started
+			dealt.append({"tid": int(f.get("_tid", -1)), "dmg": hp_before - float(f.get("hp", 0.0))})
 		if show_contacts and outward.size() < 2:
 			outward.append(Vector2(float(f["x"]), float(f["y"]) - 33.0))
-		dealt.append({"tid": int(f.get("_tid", -1)), "dmg": _hp_before - float(f.get("hp", 0.0))})
 		if float(f.get("hp", 0.0)) <= 0.0:
+			var kill_started := Time.get_ticks_usec() if tracing else 0
 			_core._kill_foe(f)
-			killed.append(int(f.get("_tid", -1)))
+			if tracing:
+				kill_us += Time.get_ticks_usec() - kill_started
+				killed.append(int(f.get("_tid", -1)))
 		if not _skill_batch_active(epoch):
 			return
-	var _t_dmg := Time.get_ticks_usec()
-	var back_dealt := []
-	var back_killed := []
 	if volley and n > 0:
 		if _wanren:
 			_wanren_volleys += 1
@@ -8773,18 +8784,26 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 			var f2: Dictionary = (hits[i] as Dictionary)["f"]
 			if not _core.foes.has(f2) or float(f2.get("hp", 0.0)) <= 0.0 or bool(f2.get("_death_settled", false)) or float(f2.get("dying", 0.0)) > 0.0:
 				continue
-			var _hp2 := float(f2.get("hp", 0.0))
+			var hp_before := float(f2["hp"]) if tracing else 0.0
+			var hit_started := Time.get_ticks_usec() if tracing else 0
 			_core._apply_dmg(f2, base * vmul, "物理")
+			if tracing:
+				hit_us += Time.get_ticks_usec() - hit_started
+				back_dealt.append({"tid": int(f2.get("_tid", -1)), "dmg": hp_before - float(f2.get("hp", 0.0))})
 			if show_contacts and return_hits.size() < 2:
 				return_hits.append(Vector2(float(f2["x"]), float(f2["y"]) - 33.0))
-			back_dealt.append({"tid": int(f2.get("_tid", -1)), "dmg": _hp2 - float(f2.get("hp", 0.0))})
 			if float(f2.get("hp", 0.0)) <= 0.0:
+				var kill_started := Time.get_ticks_usec() if tracing else 0
 				_core._kill_foe(f2)
-				back_killed.append(int(f2.get("_tid", -1)))
+				if tracing:
+					kill_us += Time.get_ticks_usec() - kill_started
+					back_killed.append(int(f2.get("_tid", -1)))
 			if not _skill_batch_active(epoch):
 				return
+	var t_damage := Time.get_ticks_usec() if tracing else 0
+	var reach := 0.0
 	if present and _fx_front != null:
-		var reach := minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN
+		reach = minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN
 		var hand := Vector2(-19.0 if _skill_pose_direction.x < 0.0 else 19.0, -46.0)
 		var launch := origin + hand
 		var tip := origin + d * reach - Vector2(0.0, 39.0)
@@ -8793,10 +8812,13 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 		var show_blade: Callable = _fx_front.spawn_skill_blade.bind(launch, tip, volley and n > 0,
 			outward, return_hits, pierce > 1, visible_count > 1, power)
 		_stage_skill_release(show_blade)
-	var _t_end := Time.get_ticks_usec()
-	if _blade_trace_enabled:
-		_blade_trace.append({"k": int(_blade_ctx.get("k", -1)), "knives": int(_blade_ctx.get("knives", 1)), "visible": int(_blade_ctx.get("visible", 1)), "present": present, "pre": pre_targets, "n": n, "dealt": dealt, "killed": killed, "back_dealt": back_dealt, "back_killed": back_killed, "reach": (minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN) if present and _fx_front != null else 0.0})
-		_blade_timing.append({"cand_ms": float(_t_scan-_t0)/1000.0, "sort_ms": float(_t_sort-_t_scan)/1000.0, "dmg_ms": float(_t_dmg-_t_sort)/1000.0, "vis_ms": float(_t_end-_t_dmg)/1000.0, "total_ms": float(_t_end-_t0)/1000.0})
+	if tracing:
+		var t_end := Time.get_ticks_usec()
+		_blade_trace.append({"k": lane.x, "knives": lane.y, "visible": visible_count, "present": present,
+			"pre": pre_targets, "n": n, "dealt": dealt, "killed": killed, "back_dealt": back_dealt, "back_killed": back_killed, "reach": reach})
+		_blade_timing.append({"cand_ms": (t_scan - t0) / 1000.0, "sort_ms": (t_sort - t_scan) / 1000.0,
+			"dmg_ms": (t_damage - t_sort) / 1000.0, "hit_ms": hit_us / 1000.0, "kill_ms": kill_us / 1000.0,
+			"vis_ms": (t_end - t_damage) / 1000.0, "total_ms": (t_end - t0) / 1000.0})
 
 func _stage_skill_release(release: Callable) -> void:
 	if _collect_skill_presentation:
