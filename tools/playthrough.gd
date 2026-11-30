@@ -26,7 +26,8 @@ var audit_seed := 20261116
 var restrict_strength := false
 var str_policy := "aggressive"
 var enc_ignore := false
-var enc_short := false
+var _logged_ignored_encounter := false
+var _logged_quest_completions := 0
 var waves: Array = []
 var wave_cur: Dictionary = {}
 var tracked_wave := -1
@@ -80,9 +81,9 @@ func _ready() -> void:
 		if arg.begins_with("--str-policy="):
 			str_policy = arg.get_slice("=", 1)
 		if arg.begins_with("--enc-ignore="):
-			enc_ignore = arg.get_slice("=", 1) == "true"
+			enc_ignore = arg.get_slice("=", 1).to_lower() == "true"
 		if arg.begins_with("--enc-short="):
-			enc_short = arg.get_slice("=", 1) == "true"
+			enc_short = arg.get_slice("=", 1).to_lower() == "true"
 		if arg.begins_with("--hold-result-seconds="):
 			hold_result = clampf(float(arg.get_slice("=", 1)), 0.0, 30.0)
 		if arg.begins_with("--exit-action="):
@@ -114,7 +115,8 @@ func _log(s: String) -> void:
 		f.seek_end(); f.store_line(s); f.close()
 
 func _start() -> void:
-	OS.set_environment("DSH_Q_SHORT_FIRST", "1" if enc_short else "0")
+	_logged_ignored_encounter = false
+	_logged_quest_completions = 0
 	# 起始钱包，供经济账核对
 
 	if lv > end_level:
@@ -159,6 +161,9 @@ func _process(dt: float) -> void:
 		b._backwash()
 	t += dt
 	cd -= dt
+	if int(b._q_done) > _logged_quest_completions:
+		_logged_quest_completions = int(b._q_done)
+		_log("[QUEST_DONE] L%d t=%.2f count=%d" % [lv, float(b._run_time), _logged_quest_completions])
 	_track_wave(t)
 	if b._attr_page != null and b._is_open_panel(b._attr_page):
 		b._attr_page.close()
@@ -266,10 +271,12 @@ func _process(dt: float) -> void:
 		return
 	if b._q_cur.is_empty() and not b._q_offer.is_empty():
 		if enc_ignore:
-			_log("[QUEST] L%d decline=%s" % [lv, str(b._q_offer.get("id", ""))])
-			b._q_open_popup(); b._q_decline(); return
-		_log("[QUEST] L%d accept=%s" % [lv, str(b._q_offer.get("id", ""))])
-		b._q_open_popup(); b._q_accept(); return
+			if not _logged_ignored_encounter:
+				_log("[QUEST] L%d ignore=%s" % [lv, str(b._q_offer.get("id", ""))])
+				_logged_ignored_encounter = true
+		else:
+			_log("[QUEST] L%d accept=%s t=%.2f need=%d" % [lv, str(b._q_offer.get("id", "")), float(b._run_time), int(b._q_offer.get("need", 0))])
+			b._q_open_popup(); b._q_accept(); return
 	if b._str_pending and b._aug_cards.size() > 0:
 		if not b._str_layer.visible:
 			b._open_aug_pick()
