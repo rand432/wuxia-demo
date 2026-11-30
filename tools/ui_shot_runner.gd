@@ -9,6 +9,7 @@ var target_w := 450
 var target_h := 800
 var emulate_window := false
 var fill_window := false
+var skill_id := ""
 var level := 6
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func _ready() -> void:
 		if arg.begins_with("--action="): action = arg.get_slice("=", 1)
 		if arg.begins_with("--emulate="): emulate_window = arg.get_slice("=", 1) == "1"
 		if arg.begins_with("--fill="): fill_window = arg.get_slice("=", 1) == "1"
+		if arg.begins_with("--skill="): skill_id = arg.get_slice("=", 1)
 		if arg.begins_with("--level="): level = int(arg.get_slice("=", 1))
 		if arg.begins_with("--size="):
 			var w := arg.get_slice("=", 1).split("x")
@@ -130,6 +132,36 @@ func _ready() -> void:
 		core._hero_cd = 0.0
 		core.tap_at(Vector2(460, 520), Vector2(260, 520))
 		await _wait(140)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
+	if action == "char_skill":
+		var core = node._core
+		core.hero_pos = Vector2(352, 560)
+		for i in 3:
+			var f: Dictionary = core._spawn_foe("normal", 1.0, 1.0)
+			f["x"] = 300.0 + i * 50.0
+			f["y"] = 500.0
+			f["hp"] = 5000.0
+			f["hp_max"] = 5000.0
+			f["still"] = true
+		if skill_id in ["liuqingqing", "liuqingqing2"]:
+			core.hero["hp"] = float(core.hero["hp_max"]) * 0.45
+		if skill_id == "mingzhu":
+			node._draw_charge = 1
+			node._pick_god("mingzhu")
+			node._mingzhu = true
+		else:
+			var def: Dictionary = node.SKILL_DEFS[skill_id].duplicate()
+			def["aid"] = skill_id
+			def["cd_t"] = 0.0
+			def["quality"] = 3
+			node._skills = [def]
+			node._mp = 999.0
+			node._mp_max = 999.0
+			node._refresh_skill_slots(0.0)
+			node._cast_skill(0)
+		await _wait(180 if skill_id != "liuqingqing" else 120)
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return
