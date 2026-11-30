@@ -4,7 +4,7 @@ extends Control
 # - 六格随机货；Lv1-5 黑市经验；杀敌数刷新；30% 一件 7/5/3 折
 # - 购买的装备/道具进仓库；装备格 6 格任意放；装备无使用，只取出/存入
 # - 属性走 v6 新层：装备给临时攻击/气血/固定减免，神器再加专属效果
-# - 不暂停：面板打开时战斗继续
+# - 面板打开期间，由战斗界面统一暂停战斗
 
 const FONT := preload("res://fonts/ink.ttf")
 const Audio := preload("res://shared/audio.gd")
@@ -43,6 +43,7 @@ var _buy_rects: Array = []
 var _inv_rects: Array = []
 var _slot_rects: Array = []
 var _close_rect := Rect2()
+var _footer_close_rect := Rect2()
 var _refresh_rect := Rect2()
 var _warehouse_rect := Rect2()
 var _back_rect := Rect2()
@@ -51,6 +52,11 @@ var _store_rect := Rect2()
 var _use_rect := Rect2()
 var _using_prop := false
 var _item_icons: Dictionary = {}
+var _shop_status := ""
+var _shop_status_error := false
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _item_icon(it: Dictionary) -> Texture2D:
 	var path := str(it.get("icon", ""))
@@ -154,6 +160,7 @@ func open_panel() -> void:
 	if ui != null and ui._run_over:
 		return
 	view = "shop"
+	_shop_status = ""
 	visible = true
 	move_to_front()
 	queue_redraw()
@@ -274,12 +281,18 @@ func _spend_kills(n: int) -> bool:
 	if ui == null or ui._run_over:
 		return false
 	if ui._kills < n:
-		ui._toast("杀敌数不够")
+		print("[BM_BUY] reject price=%d kills=%d" % [n, int(ui._kills)])
+		_set_shop_status("杀敌数不足，还差 %d" % (n - ui._kills), true)
 		return false
 	ui._kills -= n
 	if ui._kill_lb != null:
 		ui._kill_lb.text = str(ui._kills)
 	return true
+
+func _set_shop_status(message: String, error := false) -> void:
+	_shop_status = message
+	_shop_status_error = error
+	queue_redraw()
 
 func _add_item_to_warehouse(it: Dictionary) -> void:
 	warehouse.append(it)
@@ -334,18 +347,20 @@ func _buy(i: int) -> void:
 		return
 	var it: Dictionary = offer["item"]
 	if bool(it.get("unique", false)) and _has_item(str(it.get("name", ""))):
-		if ui != null:
-			ui._toast("已拥有 " + str(it.get("name", "")))
+		_set_shop_status("已拥有 " + str(it.get("name", "")), true)
 		return
 	var price := _offer_price(i)
 	if not _spend_kills(price):
 		return
 	offer["sold"] = true # 先占用货位，再执行可能触发回调的物品效果。
+	print("[BM_BUY] slot=%d item=%s price=%d kills_left=%d" % [i, str(it.get("name", "")), price, int(ui._kills) if ui != null else -1])
 	match str(it.get("kind", "")):
 		"consumable":
 			_apply_consumable(it)
+			_set_shop_status("已使用「%s」" % str(it.get("name", "")))
 		_:
 			_add_item_to_warehouse(it)
+			_set_shop_status("「%s」已存入仓库" % str(it.get("name", "")))
 	selected_kind = ""
 	queue_redraw()
 
@@ -357,6 +372,7 @@ func _refresh_stock() -> void:
 		return
 	refresh_n += 1
 	_roll_stock()
+	_set_shop_status("货品已刷新")
 
 func _apply_consumable(it: Dictionary) -> void:
 	if core == null or (ui != null and ui._run_over):
@@ -515,7 +531,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = event.position
 		if view == "shop":
-			if _close_rect.has_point(p):
+			if _close_rect.has_point(p) or _footer_close_rect.has_point(p):
 				Audio.sfx("ui_close", -11.0)
 				close_panel()
 				return
@@ -643,8 +659,11 @@ func _draw_shop() -> void:
 	_refresh_rect = Rect2(60, 1010, 250, 54)
 	_btn(Rect2(330, 1010, 160, 54), "仓库/装备", 18, Color(0.18, 0.16, 0.14), Color(0.90, 0.86, 0.78))
 	_warehouse_rect = Rect2(330, 1010, 160, 54)
-	_btn(Rect2(510, 1010, 120, 54), "关闭", 18, Color(0.18, 0.16, 0.14), Color(0.90, 0.86, 0.78))
+	_footer_close_rect = Rect2(510, 1010, 120, 54)
+	_btn(_footer_close_rect, "关闭", 18, Color(0.18, 0.16, 0.14), Color(0.90, 0.86, 0.78))
 	_txt(Vector2(60, 1092), "30% 概率一件 7/5/3 折；买掉即空，刷新补货。", 12, Color(0.62, 0.57, 0.48))
+	if not _shop_status.is_empty():
+		_txt(Vector2(60, 1129), _shop_status, 20, Color(1.0, 0.68, 0.50) if _shop_status_error else LIGHT)
 
 func _draw_warehouse() -> void:
 	_take_rect = Rect2()

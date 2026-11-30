@@ -133,6 +133,14 @@ func _ready() -> void:
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return
+	if action == "market":
+		node._wen = 999
+		node._kills = 999
+		node._open_bm()
+		await _wait(500)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
 	if action == "l1hint":
 		await _wait(1200)
 		await _capture(vp, out_path)
