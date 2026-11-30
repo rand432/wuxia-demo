@@ -26,7 +26,6 @@ var audit_seed := 20261116
 var restrict_strength := false
 var str_policy := "aggressive"
 var enc_ignore := false
-var late_spend := false
 var _logged_ignored_encounter := false
 var _logged_quest_completions := 0
 var waves: Array = []
@@ -289,9 +288,6 @@ func _process(dt: float) -> void:
 		elif str_policy == "low":
 			if b._wen >= b._str_batch_cost():
 				b._str_batch_upgrade()
-				return
-			if late_spend and t > 300.0 and b._wen >= b._str_cost():
-				b._on_str_tile()
 				return
 		elif b._wen >= b._str_cost():
 			if b._wen >= b._str_batch_cost():
