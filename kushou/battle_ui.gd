@@ -2835,6 +2835,7 @@ func _show_draw(v: bool) -> void:
 			_crystal -= cost
 			_draw_last_cost = cost
 			_draw_paid_count += 1
+			print("[DRAW_PAID] n=%d cost=%d crystal=%d" % [_draw_paid_count, cost, _crystal])
 			_update_crystal()
 			_roll_draw()
 			_draw_paid = true
@@ -4681,6 +4682,7 @@ func _apply_rare(o: Dictionary) -> void:
 				_toast("文钱不够，换不了")
 				return
 			_wen -= spend
+			_dbg_wen_out += spend
 			if _coin_lb != null:
 				_coin_lb.text = str(_wen)
 			_crystal += got
@@ -5726,7 +5728,9 @@ func _apply_combo(rec: Dictionary) -> void:
 		"gold_pct":
 			_gold_pct += val
 		"gold_flat":
-			_wen += _take_int(rec, val)
+			var _gv := _take_int(rec, val)
+			_wen += _gv
+			_dbg_wen_in += maxi(0, _gv)
 			if _coin_lb != null: _coin_lb.text = str(_wen)
 		"crystal_flat":
 			_gain_crystal(_take_int(rec, val))
@@ -7136,6 +7140,7 @@ func _do_devour(shiny_id: String) -> void:
 	dev_rec["crystal"] = crystal
 	dev_rec["pct"] = 10 * n
 	_wen += wen
+	_dbg_wen_in += maxi(0, wen)
 	_gain_crystal(crystal)
 	if _coin_lb != null:
 		_coin_lb.text = str(_wen)
@@ -9797,6 +9802,7 @@ func _q_instant(q: Dictionary) -> void:
 	if not _q_can_act() or not is_same(_q_cur, q) or str(q.get("id", "")) != "dj" or _wen < 100:
 		return
 	_wen -= 100
+	_dbg_wen_out += 100
 	if _coin_lb != null:
 		_coin_lb.text = str(_wen)
 	_refresh_str_tile()
