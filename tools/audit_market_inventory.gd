@@ -70,12 +70,20 @@ func _frame(m) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 
-func _click(m, rect: Rect2) -> void:
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.pressed = true
-	e.position = rect.get_center()
-	m._gui_input(e)
+func _click(control: Control, rect: Rect2) -> void:
+	var point := control.get_global_transform() * rect.get_center()
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.pressed = pressed
+		event.position = point
+		event.global_position = point
+		root.push_input(event, true)
+
+func _image_rect(control: Control, rect: Rect2) -> Rect2i:
+	var transform := root.get_stretch_transform() * control.get_global_transform()
+	return Rect2i(transform * rect)
 
 func _has_icon_detail(im: Image, rect: Rect2i) -> bool:
 	var colors := {}
@@ -89,30 +97,70 @@ func _has_icon_detail(im: Image, rect: Rect2i) -> bool:
 func _ui_cases(b, catalogue: Dictionary, passive: Dictionary, prop: Dictionary) -> void:
 	var m = b._bm
 	await create_timer(0.6).timeout # 等入场遮罩淡出后再验图，避免把转场中间帧当最终界面。
+	b._tut.cancel()
+	b._tutorial_pause(false)
+	b.set_process(false)
+	b._core.set_process(false)
 	m.warehouse = [passive.duplicate(true)]
 	m.stock = [{"base": 11, "sold": true, "item": catalogue["normal"][0].duplicate(true)},
 		{"base": 22, "item": passive.duplicate(true)}, {"base": 33, "item": catalogue["normal"][1].duplicate(true)}]
-	b._kills = 200
-	m.open_panel()
+	b._kills = 32
+	var before := [b._wen, b._crystal]
+	var market_button: Control = b._market_tile
+	_click(market_button, Rect2(Vector2.ZERO, market_button.size))
+	assert(m.visible and m.size.x >= 720.0)
 	await _frame(m)
 	assert(m._buy_rects.size() == 3 and not m._buy_rects[0].has_area() and not m._buy_rects[1].has_area() and m._buy_rects[2].has_area())
 	var shop_image := root.get_texture().get_image()
-	assert(_has_icon_detail(shop_image, Rect2i(78, 292, 40, 40)))
-	assert(shop_image.save_png("res://market_shop.png") == OK)
+	assert(_has_icon_detail(shop_image, _image_rect(m, Rect2(78, 292, 40, 40))))
+	assert(shop_image.save_png("user://market_shop.png") == OK)
 	var icons: int = m._item_icons.size()
 	await _frame(m)
 	assert(m._item_icons.size() == icons)
-	_click(m, m._buy_rects[2])
-	assert(b._kills == 167 and m.stock[2]["sold"] and m.warehouse.back()["name"] == catalogue["normal"][1]["name"])
+	var offer_rect: Rect2 = m._buy_rects[2]
+	_click(m, offer_rect)
+	assert(b._kills == 32 and not m.stock[2].get("sold", false) and m._shop_status.ends_with("1"))
+	b._kills = 33
+	_click(m, offer_rect)
+	_click(m, offer_rect)
+	assert(b._kills == 0 and m.stock[2]["sold"] and m.warehouse.size() == 2)
+	assert(m.warehouse.back()["name"] == catalogue["normal"][1]["name"] and [b._wen, b._crystal] == before)
+	await _frame(m)
+	assert(root.get_texture().get_image().save_png("user://market_purchased.png") == OK)
+	_click(m, m._warehouse_rect)
+	assert(m.view == "warehouse")
+	await _frame(m)
+	_click(m, m._back_rect)
+	assert(m.view == "shop")
+	await _frame(m)
+	_click(m, m._footer_close_rect)
+	assert(not m.visible)
+	await physics_frame
+	await process_frame
+	_click(market_button, Rect2(Vector2.ZERO, market_button.size))
+	assert(m.visible and m.view == "shop")
+	await _frame(m)
+	var previous_stock: Array = m.stock.duplicate(true)
+	var refreshes: int = m.refresh_n
+	var refresh_price: int = m._refresh_cost()
+	b._kills = refresh_price - 1
+	_click(m, m._refresh_rect)
+	assert(b._kills == refresh_price - 1 and m.refresh_n == refreshes and m.stock == previous_stock)
+	b._kills = refresh_price
+	_click(m, m._refresh_rect)
+	assert(b._kills == 0 and m.refresh_n == refreshes + 1 and m.stock.size() == 6 and m._shop_status == "货品已刷新")
+	m.stock = previous_stock
+	m.discount_i = -1
 	m.warehouse = [prop.duplicate(true), catalogue["normal"][0].duplicate(true)]
-	m.view = "warehouse"
+	await _frame(m)
+	_click(m, m._warehouse_rect)
 	m.selected_kind = "inv"
 	m.selected_i = 0
 	await _frame(m)
 	assert(not m._take_rect.has_area() and not m._store_rect.has_area() and m._use_rect.has_area())
 	var prop_image := root.get_texture().get_image()
-	assert(_has_icon_detail(prop_image, Rect2i(105, 262, 36, 36)))
-	assert(prop_image.save_png("res://market_prop.png") == OK)
+	assert(_has_icon_detail(prop_image, _image_rect(m, Rect2(105, 262, 36, 36))))
+	assert(prop_image.save_png("user://market_prop.png") == OK)
 	_click(m, Rect2(80, 900, 150, 50)) # 原来的取出位置已不可操作。
 	assert(m.warehouse.size() == 2 and m._filled_slots() == 0)
 	_click(m, m._use_rect)
@@ -129,4 +177,12 @@ func _ui_cases(b, catalogue: Dictionary, passive: Dictionary, prop: Dictionary) 
 	m.selected_i = 0
 	await _frame(m)
 	assert(not m._take_rect.has_area() and not m._use_rect.has_area() and m._store_rect.has_area())
-	print("PASS: rendered shop keeps sold/owned stock indices; GUI buys correct later offer; warehouse buttons follow type/selection; icons retain texture detail and cache")
+	_click(m, m._back_rect)
+	await _frame(m)
+	m.stock[2]["sold"] = false
+	b._kills = 33
+	await _frame(m)
+	b._end_run(false)
+	_click(m, offer_rect)
+	assert(not m.visible and b._kills == 33 and not m.stock[2]["sold"])
+	print("PASS: real rendered inputs cover black market entry, shortage, exact purchase, rapid click, warehouse, footer close and result freeze")

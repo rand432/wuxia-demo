@@ -30,6 +30,51 @@ func _button(node: Node, label: String) -> Button:
 		if found != null: return found
 	return null
 
+func _click(control: Control) -> void:
+	var point := control.get_global_transform() * (control.size * 0.5)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.pressed = pressed
+		root.push_input(event, true)
+
+func _audit_first_offer_graphics() -> void:
+	for accept in [false, true]:
+		LS.current_level = 4
+		var b = Battle.instantiate()
+		root.add_child(b)
+		b.set_process(false)
+		b._core.set_process(false)
+		await create_timer(0.58).timeout
+		b._tut.cancel()
+		b._tutorial_pause(false)
+		b.set_process(false)
+		b._core.set_process(false)
+		b._q_offer = _quest(b, "qdf")
+		b._q_refresh()
+		assert(b._q_pop == null and b._q_cur.is_empty() and b._q_orb.visible)
+		_click(b._q_orb)
+		assert(b._q_pop != null)
+		await create_timer(0.38).timeout
+		var pick := _button(b._q_pop, "接 受" if accept else "放 弃")
+		assert(pick != null)
+		_click(pick)
+		assert(b._q_pop == null and not b._q_orb.visible)
+		if accept:
+			assert(b._q_cur.get("id", "") == "qdf")
+			var required_waves: int = b._q_cur["need"]
+			b._qc("clearwave", required_waves)
+			assert(b._q_done == 1 and b._q_cur.is_empty())
+		else:
+			assert(b._q_giveup == 1 and b._q_cur.is_empty())
+		assert(not b._q_orb.visible)
+		b.queue_free()
+		await process_frame
+	print("PASS: encounter offer stays optional, real graphical clicks can accept or decline")
+
 func _run() -> void:
 	# 存活时正常献祭不致死；完成后清除正在查看的旧详情。
 	var b = _battle()
@@ -117,4 +162,6 @@ func _run() -> void:
 		b.queue_free()
 		await process_frame
 	print("PASS: encounter actions, reward boundaries, and interruption on actual hero defeat")
+	if DisplayServer.get_name() != "headless":
+		await _audit_first_offer_graphics()
 	Audio.quit_cleanly()

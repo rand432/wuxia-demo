@@ -105,7 +105,6 @@ var _tot_tabs: Array = []
 var _tot_keys: Array = ["bond", "combo"]
 var _tot_tab := "combo"          # 默认先看「组合」（玩家最关心的已合成列表）
 var _tot_btn: Button = null
-var _tot_hint_shown := false     # 本局是否已经提示过「点总计看组合」
 var _devoured: Array = []          # 被吞噬的炫名单卡（组合页里也显示）
 var _combo_boost := {}             # 组合名 → 效果增幅（羁绊换来的，永久有效）
 var _combo_frac := {}              # 整数类组合的小数余额（+40% 攒两次给一次）
@@ -168,9 +167,6 @@ var _act_counts := {}
 var _panel_open_at := {}
 var _panel_dwells: Array = []
 var _wall_t0 := 0
-var _l1_attr_shown := false
-var _l1_aug_shown := false
-var _l1_yuhu_shown := false
 var _l5_mate_shown := false
 var _str_round := 0
 var _str_pending := false
@@ -468,7 +464,6 @@ var _lower_hud: Control
 
 func _ready() -> void:
 	_wall_t0 = Time.get_ticks_msec()
-	_q_short_first = OS.get_environment("DSH_Q_SHORT_FIRST") == "1"
 	GameState.ensure_loaded()
 	Aud.play_battle_music()
 	var _t_ready := Time.get_ticks_usec()
@@ -3843,19 +3838,25 @@ func _on_wave_clear(cleared_wave: int) -> void:
 			_maybe_l1_soft_str()
 
 var _soft_hints_shown := {}
+var _soft_hint_label: Label
 
-func _soft_hint(target: Node, text: String, key: String) -> void:
+func _soft_hint(target: Control, text: String, key: String) -> void:
 	if _run_over or target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
 		return
 	if _soft_hints_shown.has(key) or LevelState.tutorial_was_done(key):
 		return
 	_soft_hints_shown[key] = true
 	LevelState.mark_tutorial(key)
+	if is_instance_valid(_soft_hint_label):
+		_soft_hint_label.hide()
+		_soft_hint_label.queue_free()
 	var lb := Label.new()
+	_soft_hint_label = lb
 	lb.text = text
 	lb.size = Vector2(300, 46)
-	# 底部入口的说明统一放在卡组上方，避免被抽卡/强化按钮遮住
-	lb.position = Vector2((W - 300.0) * 0.5, 640.0)
+	# 与入口同属底栏，长屏移动底栏时提示一起移动。
+	lb.position = Vector2(clampf(target.position.x + (target.size.x - lb.size.x) * 0.5, 12.0, W - lb.size.x - 12.0),
+		target.position.y - lb.size.y - 8.0)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3865,10 +3866,9 @@ func _soft_hint(target: Node, text: String, key: String) -> void:
 	lb.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.06, 0.95))
 	lb.add_theme_constant_override("outline_size", 7)
 	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lb.z_index = 80
 	lb.modulate.a = 0.0
-	add_child(lb)
-	var tw := create_tween()
+	_lower_hud.add_child(lb)
+	var tw := lb.create_tween()
 	tw.tween_property(lb, "modulate:a", 1.0, 0.18)
 	tw.tween_interval(3.6)
 	tw.tween_property(lb, "modulate:a", 0.0, 0.35)
@@ -3887,9 +3887,6 @@ func _maybe_l1_soft_str() -> void:
 	await get_tree().create_timer(3.0).timeout
 	if _run_over: return
 	_soft_hint(_str_tile, "花文钱提升本局属性", "l1_soft_str")
-
-func _l1_tutorial(key: String, target: Node, text: String, cb: Callable) -> void:
-	_tutorial(key, target, text, cb)
 
 func _tutorial(key: String, target: Node, text: String, cb: Callable) -> void:
 	if _run_over or _tut == null or not MenuUI.navigation_available(self):
@@ -3910,6 +3907,8 @@ func _maybe_level_button_tutorial() -> void:
 	var text := ""
 	match lv:
 		2:
+			if LevelState.tutorial_was_done("l1_soft_draw"):
+				return
 			key = "l2_draw"
 			target = _draw_tile
 			text = "灵晶可以抽卡，组成卡组"
@@ -4007,6 +4006,7 @@ func _open_bm() -> void:
 	if not LevelState.show_button("market"):
 		return
 	if _bm != null:
+		print("[BM] open t=%.1f" % _run_time)
 		_bm.open_panel()
 
 func _on_str_main() -> void:
@@ -4056,23 +4056,10 @@ func _on_str_tile() -> void:
 		var twc := create_tween()
 		twc.tween_property(_str_tile, "modulate", Color(1.35, 1.25, 0.9), 0.05)
 		twc.tween_property(_str_tile, "modulate", Color(1, 1, 1), 0.18)
-	# 强化过一次后：引导点头像查看属性（屏幕压暗、头像亮起）
-	if LevelState.current_level == 1 and not _l1_attr_shown:
-		_l1_attr_shown = true
-		var portrait: Node = _hero_token if _hero_token != null else _hero_hit_btn
-		_l1_tutorial("l1_attr", portrait, "点击人物头像可以查看当前属性", func() -> void: _open_attr_page())
 	if _str_lv % STR_EVERY == 0:
 		_str_pending = true
 		_aug_reroll += 1          # 每进一轮，刷新次数 +1
 		_open_aug_pick()
-		var aug_t: Node = _str_layer
-		if _aug_cards.size() > 1:
-			aug_t = _aug_cards[1]          # 框中间那张卡，而不是整屏遮罩
-		if LevelState.current_level == 1 and not _l1_aug_shown:
-			_l1_aug_shown = true
-			_l1_tutorial("l1_aug", aug_t,
-				"每强化 10 级可大幅提升属性\n并可选择自己的发展方向",
-				func() -> void: pass)
 	_refresh_str_tile()
 
 func _str_next_node() -> int:
@@ -5889,13 +5876,7 @@ func _fly_to_totals(layer: Control, tex: Texture2D, from: Vector2, quality: int)
 			layer.queue_free()
 		if _run_over:
 			return
-		# 本局第一次组合：压暗屏幕 + 高亮「总计」，引导玩家去查看
-		if not _tot_hint_shown and LevelState.has_feature("draw") and not LevelState.has_feature("treasure"):
-			_tot_hint_shown = true
-			_l1_tutorial("l1_tot", _tot_btn, "合成后的卡组可以在此处查看",
-				func() -> void: _show_totals())
-		else:
-			_pulse_tot_btn()
+		_pulse_tot_btn()
 		_start_next_merge_fx())
 
 func _pulse_tot_btn() -> void:
@@ -9050,8 +9031,10 @@ func _tick_aura(dt: float) -> void:
 	var heal_aura := float(m.get("heal_aura", 0.0)) > 0.0
 	var hp0 := Vector2(_core.hero_pos)
 	if heal_aura:
-		_core.heal_hero(float(_core.hero["hp_max"]) * 0.008 * dt)
+		var restored_hp: float = _core.heal_hero(float(_core.hero["hp_max"]) * 0.008 * dt)
+		var previous_mana := _mp
 		_mp = minf(_mp_max, _mp + 6.0 * dt)
+		_lamp_field.show_recovery(restored_hp, _mp - previous_mana)
 	_aura_pull_acc += dt
 	var do_pull := _aura_pull_acc >= 1.0
 	if do_pull:
@@ -9468,8 +9451,6 @@ var _q_offer: Dictionary = {}     # 掷到、等玩家点开看的那一条
 var _q_cur: Dictionary = {}       # 已接受、正在做的那一条（同时只有一条）
 var _q_t := 0.0
 var _q_seen := 0
-var _q_first_offer := true
-var _q_short_first := false
 var _q_done := 0
 var _q_giveup := 0
 var _q_fail := 0
@@ -9789,27 +9770,19 @@ func _q_roll() -> void:
 			tier = i
 			break
 	var cand: Array = []
-	if _q_short_first and int(LevelState.current_level) == 4 and _q_first_offer:
-		# 第四关首遇：只从短、能随战斗推进完成的事件里挑，控制选做增量
-		for e_v in QUEST_POOL:
-			var e0: Dictionary = e_v
-			if str(e0.get("id", "")) in ["qdf", "ch", "can"]:
-				cand.append(e0)
-	else:
-		for e_v in QUEST_POOL:
-			var e: Dictionary = e_v
-			if int(e["tier"]) != tier:
-				continue
-			if not _q_cur.is_empty() and str(_q_cur["id"]) == str(e["id"]):
-				continue
-			if not _q_offer.is_empty() and str(_q_offer["id"]) == str(e["id"]):
-				continue
-			cand.append(e)
+	for e_v in QUEST_POOL:
+		var e: Dictionary = e_v
+		if int(e["tier"]) != tier:
+			continue
+		if not _q_cur.is_empty() and str(_q_cur["id"]) == str(e["id"]):
+			continue
+		if not _q_offer.is_empty() and str(_q_offer["id"]) == str(e["id"]):
+			continue
+		cand.append(e)
 	if cand.is_empty():
 		return
 	var pick := _q_prepare(cand[randi() % cand.size()])
 	_q_offer = pick
-	_q_first_offer = false
 	print("[ENC] t=%.1f offer=%s" % [_run_time, str(pick.get("id", ""))])
 	_q_refresh()
 

@@ -2,6 +2,7 @@ extends SceneTree
 const Battle := preload("res://kushou/battle_ui.tscn")
 const LS := preload("res://shared/level_state.gd")
 const Audio := preload("res://shared/audio.gd")
+const GS := preload("res://shared/game_state.gd")
 var pull_seed := 0
 
 func _initialize() -> void:
@@ -118,6 +119,48 @@ func _audit_pull_feedback() -> void:
 	assert(field._pull_traces.is_empty() and not field.is_processing())
 	b.queue_free()
 
+func _audit_family_feedback() -> void:
+	var b = _battle()
+	var c = b._core
+	b._tut.cancel()
+	b._anc_mod.erase("mingzhu")
+	GS.stars["mingzhu"] = 3
+	b._grant_ancestor("mingzhu")
+	b._process(0.0)
+	var field = b._lamp_field
+	assert(field.radius == 180.0 and field._growth_age == field.GROWTH_PULSE_TIME)
+	for tier in 4:
+		for index in 3:
+			b._add_card("mingzhu_t%d_%d" % [tier, index])
+	b._process(0.0)
+	assert(field.radius == 220.0 and field._growth_from == 180.0 and field._growth_age == 0.0)
+	c.hero["hp"] = c.hero["hp_max"]
+	b._mp = b._mp_max
+	b._tick_aura(0.1)
+	assert(field._recovery_age == field.RECOVERY_PULSE_GAP)
+	b._mp = 0.0
+	b._tick_aura(0.1)
+	assert(field._recovered_mana and not field._recovered_hp and is_equal_approx(b._mp, 0.6))
+	field._process(field.RECOVERY_PULSE_GAP)
+	c.hero["hp"] = float(c.hero["hp_max"]) * 0.5
+	var hp_before: float = c.hero["hp"]
+	b._mp = b._mp_max
+	b._tick_aura(0.1)
+	assert(field._recovered_hp and not field._recovered_mana and float(c.hero["hp"]) > hp_before)
+	b._add_card("shiny_mingzhu")
+	b._process(0.0)
+	var shiny_radius: float = field.radius
+	assert(shiny_radius >= 220.0 and b._undying_lamp)
+	for i in 5:
+		c._kill_foe(_foe(c, 80.0, 1.0))
+	b._process(0.0)
+	assert(field.radius == shiny_radius + 10.0 and field._growth_from == shiny_radius and field._growth_age == 0.0)
+	b._end_run(false)
+	assert(not field.visible and not field._recovered_hp and not field._recovered_mana)
+	assert(field._growth_age == field.GROWTH_PULSE_TIME)
+	GS.stars["mingzhu"] = 0
+	b.queue_free()
+
 func _run() -> void:
 	for candidate in range(1, 101):
 		seed(candidate)
@@ -171,5 +214,8 @@ func _run() -> void:
 	await process_frame
 	_audit_pull_feedback()
 	await process_frame
+	_audit_family_feedback()
+	await process_frame
+	print("PASS: real lamp family recovery and growth cues reflect gains, low resources, and five actual kills")
 	print("PASS: aura range/damage, independent 25% slow, stronger slow priority, and synchronized lamp feedback")
 	Audio.quit_cleanly()

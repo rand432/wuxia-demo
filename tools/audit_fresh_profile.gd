@@ -61,6 +61,39 @@ func _run() -> void:
 	if b == null or b._core == null:
 		_fail("battle not ready")
 		return
+	b.set_process(false)
+	b._core.set_process(false)
+	b._on_wave_clear(1)
+	b._wen = 2000
+	b._str_tile.pressed.emit()
+	if b._str_lv != 1 or b._tut.visible or b._tutorial_paused:
+		_fail("L1 first strengthening must not open a tutorial")
+		return
+	for i in 9:
+		b._on_str_tile()
+	if b._str_lv != 10 or not b._str_layer.visible or b._tut.visible or b._tutorial_paused:
+		_fail("L1 tenth strengthening must offer the actual reward without a tutorial")
+		return
+	for i in 3:
+		b._add_card("atk_0_%d" % i)
+	if b._combined.is_empty() or b._merge_layers.is_empty():
+		_fail("L1 must play the real synthesis animation")
+		return
+	await create_timer(1.8).timeout
+	if b._tut.visible or b._tutorial_paused or LS.tutorial_was_done("l1_tot"):
+		_fail("L1 synthesis must finish without a tutorial")
+		return
+	b._soft_hint(b._draw_tile, "花灵晶抽取本局卡牌", "l1_soft_draw")
+	var draw_hint: Label = b._soft_hint_label
+	b._soft_hint(b._str_tile, "花文钱提升本局属性", "l1_soft_str")
+	if draw_hint == null or draw_hint.visible or b._soft_hint_label.get_parent() != b._lower_hud:
+		_fail("only one hint should be visible next to its bottom bar control")
+		return
+	LS.current_level = 2
+	b._maybe_level_button_tutorial()
+	if b._tut.visible or b._tutorial_paused or LS.tutorial_was_done("l2_draw"):
+		_fail("L2 must not repeat the seen L1 draw hint")
+		return
 	_restore()
-	print("PASS: fresh profile opens 4 pages and level 1")
+	print("PASS: fresh profile opens 4 pages; L1 strengthening and merge stay free of forced hints; L2 does not repeat draw")
 	quit(0)
