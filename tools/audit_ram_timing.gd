@@ -3,6 +3,7 @@ const Battle := preload("res://kushou/battle_ui.tscn")
 const LS := preload("res://shared/level_state.gd")
 const GS := preload("res://shared/game_state.gd")
 const Audio := preload("res://shared/audio.gd")
+const BattleArt := preload("res://kushou/battle_art.gd")
 
 func _initialize() -> void:
 	if not OS.get_user_data_dir().replace("\\", "/").ends_with("wuxia-regression"):
@@ -54,6 +55,49 @@ func _case(steps: Array, chain: bool) -> Array:
 	if chain: assert(c.hero["hp_max"] == 1016.0)
 	b.queue_free()
 	return snapshot
+
+func _audit_family_impact(stars: int) -> void:
+	var b = _battle()
+	var c = b._core
+	GS.stars["gundilong"] = maxi(0, stars)
+	b._grant_ancestor("gundilong")
+	for tier in range(stars + 1):
+		for index in range(3):
+			b._add_card("gundilong_t%d_%d" % [tier, index])
+	var direct := _foe(c, 500.0)
+	var off_axis := _foe(c, 449.0)
+	off_axis["x"] = 410.0
+	b._charge_ram()
+	var ctx: Dictionary = direct["_ram_ctx"]
+	assert(ctx["impact_delay"] > 0.2)
+	b._hero_dash_tween.pause()
+	assert(b._hero_dash_tween.custom_step(0.16))
+	assert(b._hero_token._ram_roll >= 0.0 and c.hero_pos == Vector2(360, 600))
+	assert(b._hero_token._ram_roll_scale > 1.0 if stars >= 3 else b._hero_token._ram_roll_scale == 1.0)
+	b._tick_knock(0.05)
+	var chain_frames := []
+	for burst: Dictionary in b._fx_front.skill_bursts:
+		if burst["row"] == BattleArt.SkillFrame.RAM_IMPACT:
+			chain_frames.append(burst)
+	if stars < 3:
+		assert(chain_frames.is_empty() and off_axis["hp"] == 1000.0)
+	else:
+		assert(chain_frames.size() == 1 and off_axis["hp"] < 1000.0)
+		var burst: Dictionary = chain_frames.front()
+		var rect: Rect2 = burst["rect"]
+		assert(rect.get_center() == Vector2(410, 427) and rect.size.x > 114.0)
+		assert(float(burst["age"]) < 0.0, "secondary impact must be staged after the rush connects")
+		assert(is_equal_approx(float(burst["duration"]), 0.44 if stars >= 5 else 0.28))
+		assert(off_axis.has("_skill_stun_end") == (stars >= 5))
+	b._hero_dash_tween.custom_step(0.1)
+	assert(not b._fx_front.skill_trails.is_empty(), "the initial impact plays at the dash contact phase")
+	b._clear_skill_motion()
+	assert(b._hero_token._ram_roll < 0.0 and b._hero_token._ram_roll_scale == 1.0 and b._hero_visual_offset == Vector2.ZERO)
+	assert(b._fx_front.skill_bursts.is_empty())
+	assert(b._fx_front.skill_trails.is_empty())
+	b.queue_free()
+	await process_frame
+	GS.stars["gundilong"] = 0
 
 func _run() -> void:
 	for chain in [false, true]:
@@ -115,4 +159,7 @@ func _run() -> void:
 	b.queue_free()
 	await process_frame
 	print("PASS: ram 30/60/120/jitter/long-frame states identical; zero time stable; real family chain bonus owner-only and snapshotted; shared physical once")
+	for stars in [-1, 3, 5]:
+		await _audit_family_impact(stars)
+	print("PASS: real ram family combinations show expanded rolling and collision frames only for actual hits, distinct stun and interruption cleanup")
 	Audio.quit_cleanly()

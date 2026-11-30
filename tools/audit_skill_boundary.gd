@@ -3,6 +3,7 @@ const Battle := preload("res://kushou/battle_ui.tscn")
 const LS := preload("res://shared/level_state.gd")
 const GS := preload("res://shared/game_state.gd")
 const Audio := preload("res://shared/audio.gd")
+const BattleArt := preload("res://kushou/battle_art.gd")
 class FreeProbe extends "res://kushou/battle_ui.gd":
 	func _roll_skill_free_cast() -> bool: return true
 
@@ -100,6 +101,51 @@ func _audit_cast_poses() -> bool:
 	b.queue_free()
 	return true
 
+func _audit_family_impacts(aid: String, stars: int) -> void:
+	var b = _battle()
+	var c = b._core
+	var token = b._hero_token
+	token.set_process(false)
+	GS.stars[aid] = maxi(0, stars)
+	b._grant_ancestor(aid)
+	for tier in range(stars + 1):
+		for card in 3:
+			b._add_card("%s_t%d_%d" % [aid, tier, card])
+	var targets := [_foe(c, 80.0, 1000.0), _foe(c, 155.0, 1000.0), _foe(c, 220.0, 1000.0)]
+	targets[0]["x"] -= 45.0
+	targets[1]["x"] += 45.0
+	var bone := aid == "chenshi"
+	var skill := _skill(b, aid)
+	b._skills = [skill]
+	b._mp = 100.0
+	b._tick_skills(0.0)
+	assert(b._fx_front.skill_bursts.is_empty() and token._skill_row == (0 if bone else 4))
+	assert(b._mp == 100.0 - float(skill["mp"]) + (20.0 if stars >= 1 else 0.0))
+	assert(is_equal_approx(float(skill["cd_t"]), float(skill["cd"]) * (0.88 if stars >= 1 else 1.0)))
+	token._process(0.14)
+	var impacts: Array = b._fx_front.skill_bursts
+	var hits := 2 if stars >= 2 else 1
+	assert(impacts.size() == hits)
+	for i in targets.size():
+		var target: Dictionary = targets[i]
+		assert((float(target["hp"]) < 1000.0) == (i < hits))
+		assert(target.has("_skill_stun_end") == (i < hits and stars >= 5))
+		if i >= hits:
+			continue
+		var burst: Dictionary = impacts[i]
+		var rect: Rect2 = burst["rect"]
+		assert(burst["row"] == (BattleArt.SkillFrame.BONE_STRIKE if bone else BattleArt.SkillFrame.QUICK_GRAB))
+		assert(rect.get_center() == Vector2(target["x"], target["y"] - 26.0))
+		assert(is_equal_approx(float(burst["age"]), -i * (0.045 if bone else 0.07)))
+		var base_extent := 127.0 if bone else 124.0
+		assert(rect.size.x > base_extent if stars >= 0 else rect.size.x == base_extent)
+		assert(bool(burst["flip_h"]) == (not bone and i == 0))
+		var base_duration := 0.34 if bone else 0.29
+		assert(is_equal_approx(float(burst["duration"]), base_duration + (0.05 if stars >= 5 else 0.0)))
+	b.queue_free()
+	await process_frame
+	GS.stars[aid] = 0
+
 func _run() -> void:
 	seed(20261124)   # 用例依赖随机刷怪类型；固定随机序列避免偶发误报
 	for aid in ["chenshi", "xiaoqier"]:
@@ -171,5 +217,9 @@ func _run() -> void:
 		await process_frame
 	assert(_audit_cast_poses())
 	await process_frame
+	for aid in ["chenshi", "xiaoqier"]:
+		for stars in [-1, 2, 5]:
+			await _audit_family_impacts(aid, stars)
+	print("PASS: bone and grab frames release with the caster pose and follow real family damage, targets and paralysis")
 	print("PASS: cast lifecycle, same-tick mana and cooldowns, all 20 skill frames, facing, and cancel on death/replay/result")
 	Audio.quit_cleanly()

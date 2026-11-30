@@ -25,6 +25,8 @@ var audit_backwash_used := false
 var audit_seed := 20261116
 var restrict_strength := false
 var str_policy := "aggressive"
+var enc_ignore := false
+var enc_short := false
 var waves: Array = []
 var wave_cur: Dictionary = {}
 var tracked_wave := -1
@@ -77,6 +79,10 @@ func _ready() -> void:
 			restrict_strength = arg.get_slice("=", 1).to_lower() == "true"
 		if arg.begins_with("--str-policy="):
 			str_policy = arg.get_slice("=", 1)
+		if arg.begins_with("--enc-ignore="):
+			enc_ignore = arg.get_slice("=", 1) == "true"
+		if arg.begins_with("--enc-short="):
+			enc_short = arg.get_slice("=", 1) == "true"
 		if arg.begins_with("--hold-result-seconds="):
 			hold_result = clampf(float(arg.get_slice("=", 1)), 0.0, 30.0)
 		if arg.begins_with("--exit-action="):
@@ -108,6 +114,7 @@ func _log(s: String) -> void:
 		f.seek_end(); f.store_line(s); f.close()
 
 func _start() -> void:
+	OS.set_environment("DSH_Q_SHORT_FIRST", "1" if enc_short else "0")
 	# 起始钱包，供经济账核对
 
 	if lv > end_level:
@@ -258,6 +265,9 @@ func _process(dt: float) -> void:
 		b._on_mate_tile()
 		return
 	if b._q_cur.is_empty() and not b._q_offer.is_empty():
+		if enc_ignore:
+			_log("[QUEST] L%d decline=%s" % [lv, str(b._q_offer.get("id", ""))])
+			b._q_open_popup(); b._q_decline(); return
 		_log("[QUEST] L%d accept=%s" % [lv, str(b._q_offer.get("id", ""))])
 		b._q_open_popup(); b._q_accept(); return
 	if b._str_pending and b._aug_cards.size() > 0:

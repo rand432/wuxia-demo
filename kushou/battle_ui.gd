@@ -32,8 +32,8 @@ const GodPortraits := preload("res://shared/god_portraits.gd")
 const PortraitMotion := preload("res://shared/god_portrait_motion.gd")
 var _invocation_portrait: PortraitMotion
 var _skill_pose_direction := Vector2.ZERO
-var _collect_feiren_presentation := false
-var _staged_feiren_launches: Array[Callable] = []
+var _collect_skill_presentation := false
+var _staged_skill_releases: Array[Callable] = []
 var _blade_trace_enabled := false
 var _blade_ctx: Dictionary = {}
 var _blade_trace: Array = []
@@ -468,6 +468,7 @@ var _lower_hud: Control
 
 func _ready() -> void:
 	_wall_t0 = Time.get_ticks_msec()
+	_q_short_first = OS.get_environment("DSH_Q_SHORT_FIRST") == "1"
 	GameState.ensure_loaded()
 	Aud.play_battle_music()
 	var _t_ready := Time.get_ticks_usec()
@@ -3388,7 +3389,15 @@ func _process(_delta: float) -> void:
 				var chilled := alive and float(f.get("cold_t", 0.0)) > 0.0
 				tk.set_frost(int(f.get("cold", 0)) if chilled else 0, chilled, alive and float(f.get("cold_freeze_t", 0.0)) > 0.0)
 			if f.has("poison") or tk.poisoned:
-				tk.set_poisoned(hp > 0.0 and float(f.get("dying", 0.0)) <= 0.0 and float(f.get("poison", 0.0)) > 0.0)
+				var poisoned := hp > 0.0 and float(f.get("dying", 0.0)) <= 0.0 and float(f.get("poison", 0.0)) > 0.0
+				tk.set_poisoned(poisoned, poisoned and float(f.get("vuln_t", 0.0)) > 0.0 and float(f.get("vuln_pct", 0.0)) > 0.0)
+			if f.has("_skill_stun_end") or tk._skill_stunned:
+				var skill_stun: bool = hp > 0.0 and float(f.get("para", 0.0)) > 0.0 and (
+					int(f.get("_skill_stun_epoch", -1)) == _core._enemy_attack_epoch and float(f.get("_skill_stun_end", 0.0)) > _core._t)
+				tk.set_skill_stunned(skill_stun)
+				if not skill_stun:
+					f.erase("_skill_stun_end")
+					f.erase("_skill_stun_epoch")
 			if lamp_radius > 0.0:
 				tk.set_lamp_lit(on_field and hp > 0.0 and float(f.get("dying", 0.0)) <= 0.0
 					and feet.distance_squared_to(_core.hero_pos) <= lamp_radius_squared)
@@ -5638,9 +5647,9 @@ const SKILL_TINT := {
 
 func _skill_cast_juice(aid: String = "") -> void:
 	var release := Callable()
-	if aid == "qingluan" and not _staged_feiren_launches.is_empty():
-		release = _release_feiren_visuals.bind(_staged_feiren_launches, int(_core._enemy_attack_epoch))
-		_staged_feiren_launches = []
+	if not _staged_skill_releases.is_empty():
+		release = _release_skill_visuals.bind(_staged_skill_releases, int(_core._enemy_attack_epoch))
+		_staged_skill_releases = []
 	if _hero_token != null:
 		_hero_token.play_skill_cast(int(BattleArt.HERO_SKILL_ROWS.get(aid, -1)), _skill_pose_direction, release)
 	elif release.is_valid():
@@ -6887,13 +6896,13 @@ func _tick_skills(dt: float) -> void:
 			var mp_before := _mp
 			if free_cast:
 				_mp = maxf(_mp_max, _skill_mana_cost(sk))
-			_collect_feiren_presentation = str(sk["aid"]) == "qingluan"
+			_collect_skill_presentation = true
 			_cast_skill(i)
-			_collect_feiren_presentation = false
+			_collect_skill_presentation = false
 			if free_cast:
 				_mp = mp_before
 			if not _skill_batch_active(epoch):
-				_staged_feiren_launches.clear()
+				_staged_skill_releases.clear()
 				return
 			if float(sk["cd_t"]) > cd_before + 0.01:
 				if _curio_id == "dingfengzhu" and _curio_lv >= 3:
@@ -6994,13 +7003,13 @@ func _cast_skill(i: int) -> void:
 		var times := 1
 		if _baicao:
 			times = _baicao_times()
-		if _fx_front != null:
-			_fx_front.spawn_skill_frame(BattleArt.SkillFrame.HEAL, _hero_screen() - FIELD_POS - Vector2(0, 48), 142.0, 0.51)
-			if float(md0.get("aura", 0.0)) > 0.0:
-				_fx_front.spawn_poison_ring(_hero_screen() - FIELD_POS, _poison_radius(md0))
+		var healed := 0.0
 		for _i in times:
 			if not _skill_batch_active(epoch): return
-			_cast_heal(float(sk["mul"]), aid0)
+			healed += _cast_heal(float(sk["mul"]), aid0)
+		if _skill_batch_active(epoch):
+			var radius := _poison_radius(md0) if float(md0.get("aura", 0.0)) > 0.0 else 0.0
+			_stage_skill_release(_present_spring.bind(_hero_screen() - FIELD_POS, healed, radius, times))
 		if times > 1:
 			_toast("百草 · 连放 %d 次（只扣一次内力）" % times)
 		return
@@ -7075,14 +7084,25 @@ func _cast_skill(i: int) -> void:
 		if para_amp > 0.0 and float(f.get("para", 0.0)) > 0.0:
 			extra = 1.0 + para_amp / 100.0        # 麻痹期间吃额外伤害
 		_core._apply_dmg(f, base * extra, dtype)
-		if para_s > 0.0 and float(f.get("hp", 0.0)) > 0.0:
+		var paralyzed := para_s > 0.0 and float(f.get("hp", 0.0)) > 0.0
+		if paralyzed:
 			f["para"] = maxf(float(f.get("para", 0.0)), para_s)
 		_core._push_float(float(f["x"]), float(f["y"]) - 46.0, str(sk["name"]), sk["col"], true)
 		var hit_pos: Vector2 = _core.position + Vector2(float(f["x"]), float(f["y"]) - 26.0)
 		if aid == "xiaoqier" and _fx_front != null:
-			_fx_front.spawn_skill_frame(BattleArt.SkillFrame.QUICK_GRAB, hit_pos - FIELD_POS, 124.0, 0.38, 0.055)
+			if paralyzed:
+				_mark_skill_stun(f, para_s, epoch)
+			var extent := 124.0 * (1.0 + clampf(dmg_pct / 170.0, 0.0, 0.35))
+			var tint := Color(1.0, 0.86, 0.54) if paralyzed else Color.WHITE
+			_stage_skill_release(_fx_front.spawn_skill_frame.bind(BattleArt.SkillFrame.QUICK_GRAB,
+				hit_pos - FIELD_POS, extent, 0.34 if paralyzed else 0.29, minf(k * 0.07, 0.14), tint, float(f["x"]) < hp0.x))
 		elif aid == "chenshi" and _fx_front != null:
-			_fx_front.spawn_skill_frame(BattleArt.SkillFrame.BONE_STRIKE, hit_pos - FIELD_POS, 127.0, 0.34, 0.055)
+			if paralyzed:
+				_mark_skill_stun(f, para_s, epoch)
+			var extent := 127.0 * (1.0 + clampf(dmg_pct / 150.0, 0.0, 0.42))
+			var tint := Color(0.84, 0.68, 1.0) if paralyzed else Color.WHITE
+			_stage_skill_release(_fx_front.spawn_skill_frame.bind(BattleArt.SkillFrame.BONE_STRIKE,
+				hit_pos - FIELD_POS, extent, 0.39 if paralyzed else 0.34, minf(k * 0.045, 0.14), tint))
 		else:
 			_skill_fx(dtype, hit_pos)
 		if float(f.get("hp", 0.0)) <= 0.0:
@@ -7090,6 +7110,11 @@ func _cast_skill(i: int) -> void:
 			if not _skill_batch_active(epoch):
 				return
 	Aud.sfx("skill", -10.0)
+
+func _mark_skill_stun(foe: Dictionary, seconds: float, epoch: int) -> void:
+	var previous_end := float(foe.get("_skill_stun_end", 0.0)) if int(foe.get("_skill_stun_epoch", -1)) == epoch else 0.0
+	foe["_skill_stun_end"] = maxf(previous_end, _core._t + seconds)
+	foe["_skill_stun_epoch"] = epoch
 
 func _add_ancestor_effects(aid: String, eff: Dictionary) -> void:
 	if eff.is_empty():
@@ -8395,6 +8420,8 @@ func _sword_rain() -> void:
 const RAM_HP_PCT := 6.0          # 撞击伤害 = 气血上限 × 6%
 const RAM_KNOCK := 1800.0        # 击退初速 px/s（要压过核心的寻路移动）
 const RAM_HIT_R := 34.0          # 碰撞判定半径（3★ 会加）
+const RAM_DASH_WINDUP := 0.06
+const RAM_DASH_IMPACT_PHASE := 0.44
 const WALL_X0 := 24.0
 const WALL_X1 := 696.0
 const WALL_Y0 := 150.0
@@ -8440,15 +8467,19 @@ func _charge_ram() -> void:
 	var hp0 := Vector2(_core.hero_pos)
 	var target := Vector2(float(f0["x"]), float(f0["y"]))
 	var dir := target - hp0
-	_start_hero_dash(dir, _ram_streak.bind(hp0, target), f0)
+	var mods := _ram_mods()
+	var power := clampf(float(mods.get("dmg_pct", 0.0)) / 100.0, 0.0, 0.45)
+	var roll_scale := 1.0 + clampf(_ram_radius_bonus() / 100.0, 0.0, 0.45)
+	var impact_delay := _start_hero_dash(dir, _ram_streak.bind(hp0, target, power, epoch), f0, roll_scale)
 	_skill_pose_direction = dir
 	if dir.length() < 1.0:
 		dir = Vector2(0, -1)
 	dir = dir.normalized()
 	# 每次施法各自保存伤害、预算和命中编号；不持有敌人引用，避免循环引用。
 	var ctx := {"damage": _ram_damage(), "budget": 999 if _ram_shiny else 1,
-		"shiny": _ram_shiny, "epoch": epoch, "hits": {_ram_foe_id(f0): true}, "bounced": {}}
-	ctx["chain_damage"] = float(ctx["damage"]) * (1.0 + float(_ram_mods().get("chain_dmg", 0.0)) / 100.0)
+		"shiny": _ram_shiny, "epoch": epoch, "hits": {_ram_foe_id(f0): true}, "bounced": {},
+		"impact_delay": impact_delay, "chain_power": clampf(float(mods.get("chain_dmg", 0.0)) / 100.0, 0.0, 0.6)}
+	ctx["chain_damage"] = float(ctx["damage"]) * (1.0 + float(mods.get("chain_dmg", 0.0)) / 100.0)
 	_core._apply_dmg(f0, float(ctx["damage"]), "物理")
 	if float(f0.get("hp", 0.0)) <= 0.0:
 		_core._kill_foe(f0)
@@ -8463,9 +8494,9 @@ func _charge_ram() -> void:
 	f0["_seg_a"] = Vector2(float(f0["x"]), float(f0["y"]))   # 扫掠起点
 	f0["_ram_ctx"] = ctx
 
-func _start_hero_dash(delta: Vector2, impact := Callable(), victim: Dictionary = {}) -> void:
+func _start_hero_dash(delta: Vector2, impact := Callable(), victim: Dictionary = {}, roll_scale := 1.0) -> float:
 	if delta.length_squared() < 1.0 and not impact.is_valid():
-		return
+		return 0.0
 	_stop_hero_dash()
 	if not victim.is_empty():
 		_ram_visual_victim = victim
@@ -8473,18 +8504,19 @@ func _start_hero_dash(delta: Vector2, impact := Callable(), victim: Dictionary =
 		_ram_victim_mix = 0.0
 	var duration := clampf(0.30 + delta.length() / 1200.0, 0.38, 0.62)
 	_hero_dash_tween = create_tween()
-	_hero_dash_tween.tween_interval(0.06)
-	_hero_dash_tween.tween_method(_animate_hero_dash.bind(delta), 0.0, 1.0, duration)
+	_hero_dash_tween.tween_interval(RAM_DASH_WINDUP)
+	_hero_dash_tween.tween_method(_animate_hero_dash.bind(delta, roll_scale), 0.0, 1.0, duration)
 	if impact.is_valid():
-		_hero_dash_tween.parallel().tween_callback(impact).set_delay(duration * 0.44)
+		_hero_dash_tween.parallel().tween_callback(impact).set_delay(duration * RAM_DASH_IMPACT_PHASE)
 	_hero_dash_tween.tween_callback(_finish_hero_dash)
+	return RAM_DASH_WINDUP + duration * RAM_DASH_IMPACT_PHASE
 
-func _animate_hero_dash(progress: float, off: Vector2) -> void:
-	var travel := ease(progress / 0.44, 0.55) if progress < 0.44 else 1.0 - ease((progress - 0.44) / 0.56, 1.8)
+func _animate_hero_dash(progress: float, off: Vector2, roll_scale := 1.0) -> void:
+	var travel := ease(progress / RAM_DASH_IMPACT_PHASE, 0.55) if progress < RAM_DASH_IMPACT_PHASE else 1.0 - ease((progress - RAM_DASH_IMPACT_PHASE) / (1.0 - RAM_DASH_IMPACT_PHASE), 1.8)
 	_hero_visual_offset = off * travel
-	_ram_victim_mix = clampf((progress - 0.44) / 0.46, 0.0, 1.0)
+	_ram_victim_mix = clampf((progress - RAM_DASH_IMPACT_PHASE) / 0.46, 0.0, 1.0)
 	if is_instance_valid(_hero_token):
-		_hero_token.set_ram_roll(progress)
+		_hero_token.set_ram_roll(progress, roll_scale)
 
 func _finish_hero_dash() -> void:
 	_hero_dash_tween = null
@@ -8501,16 +8533,26 @@ func _stop_hero_dash() -> void:
 
 func _clear_skill_motion() -> void:
 	_stop_hero_dash()
-	_staged_feiren_launches.clear()
+	_staged_skill_releases.clear()
 	if is_instance_valid(_fx_front):
 		_fx_front.clear_skill_actions()
 
-func _ram_streak(a: Vector2, b: Vector2) -> void:
+func _ram_streak(a: Vector2, b: Vector2, power: float, epoch: int) -> void:
+	if not _skill_batch_active(epoch):
+		return
 	if _fx_front != null:
-		_fx_front.spawn_skill_trail(a.lerp(b, 0.58), b, Color(0.97, 0.70, 0.38), 9.0)
-		_fx_front.spawn_skill_frame(BattleArt.SkillFrame.RAM_IMPACT, b - Vector2(0, 22), 134.0, 0.33)
+		_fx_front.spawn_skill_trail(a.lerp(b, 0.58), b, Color(0.97, 0.70, 0.38), 9.0 + 9.0 * power)
+		_fx_front.spawn_skill_frame(BattleArt.SkillFrame.RAM_IMPACT, b - Vector2(0, 22), 134.0 * (1.0 + power), 0.33)
 	_core.Shake_add(7.0)
 	Aud.sfx("hit_heavy", -6.0)
+
+func _ram_chain_impact(at: Vector2, ctx: Dictionary, reach: float, stunned: bool) -> void:
+	if _fx_front == null:
+		return
+	var extent := (84.0 + maxf(0.0, reach - RAM_HIT_R)) * (1.0 + float(ctx["chain_power"]) * 0.35)
+	var tint := Color(1.0, 0.86, 0.44) if stunned else Color(1.0, 0.68, 0.38)
+	_fx_front.spawn_skill_frame(BattleArt.SkillFrame.RAM_IMPACT, at - Vector2(0, 22), extent,
+		0.44 if stunned else 0.28, float(ctx["impact_delay"]), tint)
 
 func _tick_knock(dt: float) -> void:
 	if _core == null:
@@ -8602,6 +8644,9 @@ func _step_knock(dt: float, epoch: int) -> void:
 			var alive: bool = _core.foes.has(o) and float(o.get("hp", 0.0)) > 0.0 and not bool(o.get("_death_settled", false))
 			if alive:
 				o["para"] = maxf(float(o.get("para", 0.0)), sp if sp > 0.0 else 0.0)
+				if sp > 0.0:
+					_mark_skill_stun(o, sp, epoch)
+			_ram_chain_impact(Vector2(float(o["x"]), float(o["y"])), ctx, reach, alive and sp > 0.0)
 			if alive and (bool(ctx["shiny"]) or _ram_mods().get("stun_s", 0.0) != 0.0):
 				var pm2 := 1.0 + float(_ram_mods().get("impact", 0.0)) * 0.15
 				o["_kx"] = d.x * RAM_KNOCK * pm2
@@ -8766,20 +8811,23 @@ func _feiren_line(origin: Vector2, d: Vector2, base: float, pierce: int, volley:
 		var power := clampf(float(upgrades.get("dmg_pct", 0.0)) / 55.0, 0.0, 1.0)
 		var show_blade: Callable = _fx_front.spawn_skill_blade.bind(launch, tip, volley and n > 0,
 			outward, return_hits, pierce > 1, visible_count > 1, power)
-		if _collect_feiren_presentation:
-			_staged_feiren_launches.append(show_blade)
-		else:
-			show_blade.call()
+		_stage_skill_release(show_blade)
 	var _t_end := Time.get_ticks_usec()
 	if _blade_trace_enabled:
 		_blade_trace.append({"k": int(_blade_ctx.get("k", -1)), "knives": int(_blade_ctx.get("knives", 1)), "visible": int(_blade_ctx.get("visible", 1)), "present": present, "pre": pre_targets, "n": n, "dealt": dealt, "killed": killed, "back_dealt": back_dealt, "back_killed": back_killed, "reach": (minf(FEIREN_LEN, float(hits[n - 1]["t"]) + 46.0) if n > 0 else FEIREN_LEN) if present and _fx_front != null else 0.0})
 		_blade_timing.append({"cand_ms": float(_t_scan-_t0)/1000.0, "sort_ms": float(_t_sort-_t_scan)/1000.0, "dmg_ms": float(_t_dmg-_t_sort)/1000.0, "vis_ms": float(_t_end-_t_dmg)/1000.0, "total_ms": float(_t_end-_t0)/1000.0})
 
-func _release_feiren_visuals(launches: Array[Callable], epoch: int) -> void:
+func _stage_skill_release(release: Callable) -> void:
+	if _collect_skill_presentation:
+		_staged_skill_releases.append(release)
+	else:
+		release.call()
+
+func _release_skill_visuals(releases: Array[Callable], epoch: int) -> void:
 	if not _skill_batch_active(epoch):
 		return
-	for launch in launches:
-		launch.call()
+	for release in releases:
+		release.call()
 
 # ---------------- 万刃（苏青鸾炫卡） ----------------
 func _enable_wanren() -> void:
@@ -8805,9 +8853,19 @@ func _wood_pct() -> float:
 func _poison_radius(mods: Dictionary) -> float:
 	return AURA_BASE_R + float(mods.get("radius_add", 0.0))
 
-func _cast_heal(mul: float, aid := "liuqingqing") -> void:
-	if _core == null or not _skill_batch_active(_core._enemy_attack_epoch):
+func _present_spring(feet: Vector2, healed: float, radius: float, casts: int) -> void:
+	if _fx_front == null:
 		return
+	if healed > 0.0:
+		var base_heal := maxf(1.0, float(_core.hero.get("atk", 12.0)) * HEAL_RATIO)
+		var extent := 112.0 + clampf(healed / base_heal, 0.0, 2.5) * 24.0
+		_fx_front.spawn_skill_frame(BattleArt.SkillFrame.HEAL, feet - Vector2(0, 49), extent, 0.51)
+	if radius > 0.0:
+		_fx_front.spawn_poison_ring(feet, radius, casts > 1)
+
+func _cast_heal(mul: float, aid := "liuqingqing") -> float:
+	if _core == null or not _skill_batch_active(_core._enemy_attack_epoch):
+		return 0.0
 	var m: Dictionary = _anc_mod.get(aid, {})
 	var wood := _wood_pct()
 	var bonus := _skill_level_bonus(aid)
@@ -8837,6 +8895,7 @@ func _cast_heal(mul: float, aid := "liuqingqing") -> void:
 			f["vuln_t"] = maxf(float(f.get("vuln_t", 0.0)), dur)   # 只刷新，不叠层
 			f["vuln_pct"] = vuln
 	Aud.sfx("enlighten", -10.0, 1.0, 90)
+	return heal
 
 func _tick_poison(dt: float) -> void:
 	if _core == null:
@@ -9409,6 +9468,8 @@ var _q_offer: Dictionary = {}     # 掷到、等玩家点开看的那一条
 var _q_cur: Dictionary = {}       # 已接受、正在做的那一条（同时只有一条）
 var _q_t := 0.0
 var _q_seen := 0
+var _q_first_offer := true
+var _q_short_first := false
 var _q_done := 0
 var _q_giveup := 0
 var _q_fail := 0
@@ -9728,19 +9789,27 @@ func _q_roll() -> void:
 			tier = i
 			break
 	var cand: Array = []
-	for e_v in QUEST_POOL:
-		var e: Dictionary = e_v
-		if int(e["tier"]) != tier:
-			continue
-		if not _q_cur.is_empty() and str(_q_cur["id"]) == str(e["id"]):
-			continue
-		if not _q_offer.is_empty() and str(_q_offer["id"]) == str(e["id"]):
-			continue
-		cand.append(e)
+	if _q_short_first and int(LevelState.current_level) == 4 and _q_first_offer:
+		# 第四关首遇：只从短、能随战斗推进完成的事件里挑，控制选做增量
+		for e_v in QUEST_POOL:
+			var e0: Dictionary = e_v
+			if str(e0.get("id", "")) in ["qdf", "ch", "can"]:
+				cand.append(e0)
+	else:
+		for e_v in QUEST_POOL:
+			var e: Dictionary = e_v
+			if int(e["tier"]) != tier:
+				continue
+			if not _q_cur.is_empty() and str(_q_cur["id"]) == str(e["id"]):
+				continue
+			if not _q_offer.is_empty() and str(_q_offer["id"]) == str(e["id"]):
+				continue
+			cand.append(e)
 	if cand.is_empty():
 		return
 	var pick := _q_prepare(cand[randi() % cand.size()])
 	_q_offer = pick
+	_q_first_offer = false
 	print("[ENC] t=%.1f offer=%s" % [_run_time, str(pick.get("id", ""))])
 	_q_refresh()
 

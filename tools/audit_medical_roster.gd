@@ -4,6 +4,7 @@ const GS := preload("res://shared/game_state.gd")
 const AD := preload("res://kushou/ancestor_data.gd")
 const Menu := preload("res://menu/partner_home.gd")
 const Audio := preload("res://shared/audio.gd")
+const BattleArt := preload("res://kushou/battle_art.gd")
 class Probe extends "res://kushou/battle_ui.gd":
 	var repeats := 5
 	func _baicao_times() -> int: return repeats
@@ -59,11 +60,20 @@ func _run() -> void:
 	b._cast_skill(index)
 	assert(c.hero["hp"] == 300.0 and b._mp == 420.0 and target["hp"] == 10000.0 and not target.has("poison"))
 	assert(b._fx_front.cast_seals.is_empty())
+	var initial_heal: Dictionary = b._fx_front.skill_bursts.back()
+	assert(initial_heal["row"] == BattleArt.SkillFrame.HEAL and initial_heal["rect"].size.x == 136.0)
+	var edge := _foe(c, 140.0)
 	# 真实六档家传，毒圈解锁、范围/费用/共享/持续时间均读取同一角色。
 	for tier in range(6):
 		for part in range(3): b._add_card("liuqingqing_t%d_%d" % [tier, part])
+		if tier == 1:
+			c.hero["hp"] = c.hero["hp_max"]
+			b._fx_front.clear_skill_actions()
+			b._cast_skill(index)
+			var early_ring: Dictionary = b._fx_front.cast_seals.back()
+			assert(early_ring["poison"] and early_ring["radius"] == 110.0 and not early_ring["repeated"])
+			assert(b._fx_front.skill_bursts.is_empty() and not edge.has("poison"))
 	GS.skill_lv["liuqingqing"] = 10
-	var edge := _foe(c, 140.0)
 	var outside := _foe(c, 160.0)
 	c.hero["hp"] = 100.0
 	b._mp = 500.0
@@ -71,6 +81,7 @@ func _run() -> void:
 	assert(is_equal_approx(c.hero["hp"], 430.0) and b._mp == 440.0 and is_equal_approx(b._skills[index]["cd_t"], 10.56))
 	var ring: Dictionary = b._fx_front.cast_seals.back()
 	assert(ring["poison"] and ring["radius"] == 150.0 and ring["p"] == c.hero_pos)
+	assert(b._fx_front.skill_bursts.back()["rect"].size.x > initial_heal["rect"].size.x)
 	assert(target["poison"] == 1.0 and edge["poison"] == 1.0 and not outside.has("poison"))
 	assert(target["poison_t"] == 6.0 and target["vuln_pct"] == 10.0)
 	b._cast_skill(index)
@@ -88,6 +99,7 @@ func _run() -> void:
 	b._mp = 500.0
 	b._cast_skill(index)
 	assert(c.hero["hp"] == 1000.0 and b._mp == 440.0 and target["poison"] == 5.0)
+	assert(b._fx_front.cast_seals.back()["repeated"])
 	# 满血仍可环毒；结果和死亡不能治疗/施毒或消耗内力。
 	b.repeats = 1
 	b._cast_skill(index)
@@ -101,10 +113,11 @@ func _run() -> void:
 	b._process(0.0)
 	var poisoned_actor = b._foe_tokens[target["_tid"]]
 	assert(poisoned_actor.poisoned and b._foe_tokens[edge["_tid"]].poisoned)
+	assert(poisoned_actor._poison_vulnerable and b._foe_tokens[edge["_tid"]]._poison_vulnerable)
 	assert(not b._foe_tokens[outside["_tid"]].poisoned)
 	b._tick_poison(6.01)
 	b._process(0.0)
-	assert(not poisoned_actor.poisoned)
+	assert(not poisoned_actor.poisoned and not poisoned_actor._poison_vulnerable)
 	b.queue_free()
 	await process_frame
 	# 长帧只结算实际持续时间，层数逐层衰减，毒击杀当场且清场后不追击旧目标。

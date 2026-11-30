@@ -35,11 +35,14 @@ var name_col := Color(0.99, 0.94, 0.81)
 var challenge_kind := -1
 var guardian := false
 var _ram_roll := -1.0
+var _ram_roll_scale := 1.0
 var lamp_lit := false
 var frost_layers := 0
 var frost_chilled := false
 var frost_frozen := false
 var poisoned := false
+var _poison_vulnerable := false
+var _skill_stunned := false
 var boss_warning: Dictionary = {}
 
 var _sprite: Sprite2D
@@ -400,9 +403,10 @@ func set_frost(layers: int, chilled: bool, frozen: bool) -> void:
 	frost_frozen = frozen
 	queue_redraw()
 
-func set_poisoned(active: bool) -> void:
-	if poisoned != active:
+func set_poisoned(active: bool, vulnerable := false) -> void:
+	if poisoned != active or _poison_vulnerable != vulnerable:
 		poisoned = active
+		_poison_vulnerable = vulnerable
 		queue_redraw()
 
 func play_cast(direction := Vector2.ZERO) -> void:
@@ -413,12 +417,19 @@ func play_cast(direction := Vector2.ZERO) -> void:
 	_skill_row = -1
 	_cast_time = 0.32
 
-func set_ram_roll(progress: float) -> void:
-	if progress == _ram_roll:
+func set_ram_roll(progress: float, roll_scale := 1.0) -> void:
+	if progress == _ram_roll and roll_scale == _ram_roll_scale:
 		return
 	_ram_roll = progress
+	_ram_roll_scale = roll_scale
 	if is_instance_valid(_sprite):
 		_sprite.visible = progress < 0.0
+	queue_redraw()
+
+func set_skill_stunned(active: bool) -> void:
+	if active == _skill_stunned:
+		return
+	_skill_stunned = active
 	queue_redraw()
 
 func play_skill_cast(row: int, direction: Vector2, release := Callable()) -> void:
@@ -545,10 +556,11 @@ func reset_pose() -> void:
 
 func _draw_ram_roll() -> void:
 	draw_set_transform(Vector2(0, -3), 0.0, Vector2(1.0, 0.28))
-	draw_circle(Vector2.ZERO, 31.0, Color(0.07, 0.06, 0.05, 0.55))
+	draw_circle(Vector2.ZERO, 31.0 * _ram_roll_scale, Color(0.07, 0.06, 0.05, 0.55))
 	draw_set_transform(Vector2.ZERO)
 	var frame := BattleArt.combat_skill_region(BattleArt.SkillFrame.RAM_ROLL, _ram_roll)
-	draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS, Rect2(-67, -102, 134, 134), frame)
+	draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS,
+		Rect2(Vector2(-67, -102) * _ram_roll_scale, Vector2(134, 134) * _ram_roll_scale), frame)
 
 func _draw() -> void:
 	if _ram_roll >= 0.0:
@@ -576,6 +588,11 @@ func _draw() -> void:
 		_draw_challenge_windup()
 	if frost_chilled or frost_frozen:
 		_draw_frost()
+	if _skill_stunned and _death_t < 0.0:
+		for side in [-1.0, 1.0]:
+			var star := Vector2(radius * 0.36 * side, -maxf(2.0 * radius, _art_height) - 8.0 + side * 3.0)
+			draw_line(star - Vector2(4, 0), star + Vector2(4, 0), Color(1.0, 0.82, 0.35), 2.0, true)
+			draw_line(star - Vector2(0, 5), star + Vector2(0, 5), Color(1.0, 0.93, 0.61), 2.0, true)
 	if poisoned:
 		var marker := Vector2(radius * 1.12, -radius * 0.65)
 		var leaf := PackedVector2Array([marker + Vector2(2, -7), marker + Vector2(5, 1),
@@ -583,6 +600,8 @@ func _draw() -> void:
 		draw_colored_polygon(leaf, Color(0.21, 0.43, 0.24, 0.95))
 		leaf.append(leaf[0])
 		draw_polyline(leaf, Color(0.65, 0.91, 0.53), 1.4, true)
+		if _poison_vulnerable:
+			draw_arc(marker, 9.0, PI * 0.05, PI * 1.95, 12, Color(0.93, 0.72, 0.39), 1.6, true)
 	# 圆牌底 + 金边（怪物：有立绘时省掉圆牌，直接站人）
 	var c := Vector2(0.0, -radius) + off
 	var show_plate := (art_tex == null and _frame_atlas == null) or round_mask

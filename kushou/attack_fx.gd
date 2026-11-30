@@ -156,8 +156,9 @@ func mark_enemy_attack_missed(foe_id: int) -> void:
 		queue_redraw()
 		return
 
-func spawn_poison_ring(feet: Vector2, radius: float) -> void:
-	spawn_cast_seal(feet, Color(0.60, 0.89, 0.48), radius, 1.0, true)
+func spawn_poison_ring(feet: Vector2, radius: float, repeated := false) -> void:
+	spawn_cast_seal(feet, Color(0.60, 0.82, 0.29), radius, 1.0, true)
+	cast_seals.back()["repeated"] = repeated
 
 func spawn_cast_seal(feet: Vector2, tint: Color, radius := 54.0, flatten := 0.36, poison := false) -> void:
 	if cast_seals.size() >= 3:
@@ -191,18 +192,21 @@ func spawn_skill_blade(origin: Vector2, target: Vector2, returns: bool, outward:
 			BLADE_RELEASE_TIME + leg + (duration - leg) * fraction, Color(1.0, 0.80, 0.48))
 	queue_redraw()
 
-func spawn_skill_frame(row: int, center: Vector2, extent: float, duration: float, delay := 0.0, tint := Color.WHITE) -> void:
+func spawn_skill_frame(row: int, center: Vector2, extent: float, duration: float, delay := 0.0, tint := Color.WHITE, flip_h := false) -> void:
 	if skill_bursts.size() >= MAX_SKILL_BURSTS:
 		skill_bursts.pop_front()
 	var size_px := Vector2.ONE * extent
-	skill_bursts.append({"row": row, "rect": Rect2(center - size_px * 0.5, size_px), "age": -delay, "duration": duration, "tint": tint})
+	skill_bursts.append({"row": row, "rect": Rect2(center - size_px * 0.5, size_px), "age": -delay,
+		"duration": duration, "tint": tint, "flip_h": flip_h})
 	queue_redraw()
 
 func clear_skill_actions() -> void:
-	if skill_blades.is_empty() and skill_bursts.is_empty():
+	if skill_blades.is_empty() and skill_bursts.is_empty() and skill_trails.is_empty() and cast_seals.is_empty():
 		return
 	skill_blades.clear()
 	skill_bursts.clear()
+	skill_trails.clear()
+	cast_seals.clear()
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -235,7 +239,8 @@ func _process(delta: float) -> void:
 	for events in [cast_seals, skill_trails]:
 		for i in range(events.size() - 1, -1, -1):
 			events[i]["age"] += delta
-			if float(events[i]["age"]) >= 0.24:
+			var lifetime := 0.42 if bool(events[i].get("poison", false)) else 0.24
+			if float(events[i]["age"]) >= lifetime:
 				events.remove_at(i)
 			dirty = true
 	for actions in [skill_blades, skill_bursts]:
@@ -259,7 +264,13 @@ func _draw() -> void:
 		for burst in skill_bursts:
 			if float(burst["age"]) >= 0.0:
 				var frame := BattleArt.combat_skill_region(int(burst["row"]), float(burst["age"]) / float(burst["duration"]))
-				draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS, burst["rect"], frame, burst["tint"])
+				var rect: Rect2 = burst["rect"]
+				if bool(burst["flip_h"]):
+					draw_set_transform(rect.get_center(), 0.0, Vector2(-1.0, 1.0))
+					draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS, Rect2(-rect.size * 0.5, rect.size), frame, burst["tint"])
+					draw_set_transform(Vector2.ZERO)
+				else:
+					draw_texture_rect_region(BattleArt.COMBAT_SKILL_ATLAS, rect, frame, burst["tint"])
 		for strike in enemy_attacks:
 			_draw_enemy_attack(strike)
 		for defeat in defeats:
@@ -273,7 +284,7 @@ func _draw() -> void:
 			_draw_swing(s)
 
 func _draw_cast_seal(seal: Dictionary) -> void:
-	var progress := clampf(float(seal["age"]) / 0.24, 0.0, 1.0)
+	var progress := clampf(float(seal["age"]) / (0.42 if seal["poison"] else 0.24), 0.0, 1.0)
 	var tone: Color = seal["tint"]
 	var center: Vector2 = seal["p"]
 	var extent := float(seal["radius"])
@@ -282,6 +293,9 @@ func _draw_cast_seal(seal: Dictionary) -> void:
 		var opacity := 1.0 - progress
 		draw_arc(center, extent, 0.0, TAU, 56, Color(tone, opacity * 0.67), 1.7, true)
 		draw_arc(center, radius, 0.0, TAU, 48, Color(tone.lightened(0.28), opacity), 3.2, true)
+		if bool(seal.get("repeated", false)):
+			var echo := extent * lerpf(0.24, 0.89, ease(maxf(0.0, progress - 0.12), 0.6))
+			draw_arc(center, echo, 0.0, TAU, 44, Color(tone, opacity * 0.56), 2.0, true)
 		for i in range(8):
 			var angle := TAU * float(i) / 8.0 + progress * 0.33
 			var direction := Vector2.from_angle(angle)
