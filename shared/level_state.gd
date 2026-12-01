@@ -3,19 +3,22 @@ extends RefCounted
 
 const SaveFile := preload("res://shared/save_file.gd")
 
-# 十关教学关配置。波数、按钮显隐、后续卡池/掉落/教学都从这里取。
+# 九关教学关配置。波数、按钮显隐、后续卡池/掉落/教学都从这里取。
+#   v3（用户："直接移除第二关，九关教学"）：原第二关（10 波、无新功能）删除；
+#   · 抽卡并进第一关（本质是抽卡，不能挪后）；第一关 3 → 4 波，一波动一件事：强化 / 抽卡 / 进阶 / 玉壶
+#   · 其余关卡整体前移一位（原第三关 = 新第二关 …）
 const LEVELS := [
-	{"waves": 3,  "name": "第一关 · 教学",
+	{"waves": 4,  "name": "第一关 · 教学",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true}},
-	{"waves": 10, "name": "第二关",
-		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true}},
-	{"waves": 12, "name": "第三关",
+	{"waves": 12, "name": "第二关",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true}},
-	{"waves": 15, "name": "第四关",
+	{"waves": 15, "name": "第三关",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true}},
-	{"waves": 18, "name": "第五关",
+	{"waves": 18, "name": "第四关",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true, "mate": true}},
-	{"waves": 20, "name": "第六关",
+	{"waves": 20, "name": "第五关",
+		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true, "mate": true, "market": true}},
+	{"waves": 18, "name": "第六关",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true, "mate": true, "market": true}},
 	{"waves": 18, "name": "第七关",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true, "mate": true, "market": true}},
@@ -23,39 +26,33 @@ const LEVELS := [
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true, "mate": true, "market": true}},
 	{"waves": 18, "name": "第九关",
 		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true, "mate": true, "market": true}},
-	{"waves": 18, "name": "第十关",
-		"show": {"strengthen": true, "curio": true, "draw": true, "crystal": true, "treasure": true, "challenge": true, "mate": true, "market": true}},
 ]
 
 # ============================================================
-# 十关新功能解锁表 —— **唯一事实来源**
-#   与 docs/困兽_十关教学关_设计原则.md 的「痛点 → 操作」表逐条对应。
+# 九关新功能解锁表 —— **唯一事实来源**
+#   与 docs/困兽_九关教学关_设计原则.md 的「痛点 → 操作」表逐条对应。
 #   任何系统要判断"这个功能现在开没开"，都必须走 has_feature()，
 #   不要再在别处写 current_level >= N 的零散判断。
 # ============================================================
 const FEATURE_LEVEL := {
-	# 第 1 关：强化 / 进阶 / 玉壶
-	"strengthen": 1, "advance": 1, "curio": 1,
-	# 第一关先给强化与抽卡两条主线；成长线基础卡随抽卡开放
-	"draw": 1, "crystal": 1, "growth": 1,
-	# 第 2 关：抽卡 / 成长线
-
-	# 第 3 关：宝物 / 经济线
-	"treasure": 3, "economy": 3,
-	# 第 4 关：奇遇 / 挑战 / 危途
-	"encounter": 4, "challenge": 4, "peril": 4,
-	# 第 5 关：请神 / 家传卡
-	"god": 5, "ancestor": 5, "mate": 5,
-	# 第 6 关：黑市 / 高级卡
-	"market": 6, "advanced": 6,
-	# 第 7 关：特级 / 装备材料
-	"special": 7,
-	# 第 8 关：装备 / 锻造
-	"equip": 8, "forge": 8,
-	# 第 9 关：角色进阶
-	"role_advance": 9,
-	# 第 10 关：新奇物 / 新卡组
-	"new_curio": 10, "new_cards": 10,
+	# 第 1 关：强化 / 进阶 / 玉壶 / 抽卡（抽卡是本质，必须在第一关）
+	"strengthen": 1, "advance": 1, "curio": 1, "draw": 1, "crystal": 1, "growth": 1,
+	# 第 2 关：宝物 / 经济线
+	"treasure": 2, "economy": 2,
+	# 第 3 关：奇遇 / 挑战 / 危途
+	"encounter": 3, "challenge": 3, "peril": 3,
+	# 第 4 关：请神 / 家传卡
+	"god": 4, "ancestor": 4, "mate": 4,
+	# 第 5 关：黑市 / 高级卡
+	"market": 5, "advanced": 5,
+	# 第 6 关：特级 / 装备材料
+	"special": 6,
+	# 第 7 关：装备 / 锻造
+	"equip": 7, "forge": 7,
+	# 第 8 关：角色进阶
+	"role_advance": 8,
+	# 第 9 关：新奇物 / 新卡组
+	"new_curio": 9, "new_cards": 9,
 }
 
 static func has_feature(kind: String, level: int = -1) -> bool:
@@ -67,25 +64,24 @@ const LINE_GROWTH := ["atk", "def", "hp", "mp"]
 const LINE_ECON := ["gold", "crystal", "exp", "bounty"]
 const LINE_DANGER := ["swarm", "peril"]
 
-# 首通掉落（7/8/9/10 关）；实际系统未做的先留字段，文案照设计
+# 首通掉落（6/7/8/9 关给实物）；实际系统未做的先留字段，文案照设计
 const FIRST_REWARDS := {
-	1: {"preview": {"crystal": 60}, "text": "下一关抽卡：灵晶 +60"},
-	2: {"preview": {"wen": 200}, "text": "下一关经济：文钱 +200"},
-	3: {"preview": {"chal": 1}, "text": "下一关挑战：次数 +1"},
-	4: {"preview": {"exp_pct": 20}, "text": "下一关经验：经验获取 +20%"},
-	5: {"preview": {"forge": 20}, "text": "下一关黑市：锻造石 +20"},
-	6: {"wen": 300, "skill_book": "玄品", "skill_book_n": 2, "text": "文钱 +300 · 玄品技能书 ×2"},
-	7: {"wen": 1000, "equip": 4, "forge_mat": 100, "text": "四件凡品装备 + 文钱 +1000 · 锻造石 ×100"},
-	8: {"wen": 1500, "shards": {"zhujue":30,"chenshi":30,"liuqingqing":30,"qingluan":30,"xiaoqier":30,"gundilong":30,"mingzhu":30}, "text": "全员角色碎片 +30 · 文钱 +1500"},
-	9: {"wen": 1000, "curio_shards": 30, "shards": {"zhujue":45,"chenshi":45,"liuqingqing":45,"qingluan":45,"xiaoqier":45,"gundilong":45,"mingzhu":45}, "text": "全员角色碎片 +45 · 奇物碎片 +30 · 文钱 +1000"},
-	10: {"wen": 300, "new_cards": 1, "shards": {"zhujue":60,"chenshi":60,"liuqingqing":60,"qingluan":60,"xiaoqier":60,"gundilong":60,"mingzhu":60}, "text": "全员角色碎片 +60 · 新卡组解锁"},
+	1: {"preview": {"wen": 200}, "text": "下一关经济：文钱 +200"},
+	2: {"preview": {"chal": 1}, "text": "下一关挑战：次数 +1"},
+	3: {"preview": {"exp_pct": 20}, "text": "下一关经验：经验获取 +20%"},
+	4: {"preview": {"forge": 20}, "text": "下一关黑市：锻造石 +20"},
+	5: {"wen": 300, "skill_book": "玄品", "skill_book_n": 2, "text": "文钱 +300 · 玄品技能书 ×2"},
+	6: {"wen": 1000, "equip": 4, "forge_mat": 100, "text": "四件凡品装备 + 文钱 +1000 · 锻造石 ×100"},
+	7: {"wen": 1500, "shards": {"zhujue":30,"chenshi":30,"liuqingqing":30,"qingluan":30,"xiaoqier":30,"gundilong":30,"mingzhu":30}, "text": "全员角色碎片 +30 · 文钱 +1500"},
+	8: {"wen": 1000, "curio_shards": 30, "shards": {"zhujue":45,"chenshi":45,"liuqingqing":45,"qingluan":45,"xiaoqier":45,"gundilong":45,"mingzhu":45}, "text": "全员角色碎片 +45 · 奇物碎片 +30 · 文钱 +1000"},
+	9: {"wen": 300, "new_cards": 1, "shards": {"zhujue":60,"chenshi":60,"liuqingqing":60,"qingluan":60,"xiaoqier":60,"gundilong":60,"mingzhu":60}, "text": "全员角色碎片 +60 · 新卡组解锁"},
 }
 
-# 请神六位：L5 开 2 位，之后每关 +1，L9 满 6；顺序按设计固定
+# 请神六位：L4 开 2 位，之后每关 +1，L8 满 6；顺序按设计固定
 # 六格请神：只放未封印的六位；最强的张道陵/崔三娘/季沧海封印中，不在这条顺序里
 const GOD_ORDER := ["chenshi", "liuqingqing", "qingluan", "xiaoqier", "gundilong", "mingzhu"]
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const SAVE_PATH := "user://level_state.cfg"
 
 static var current_level := 1
@@ -106,14 +102,32 @@ static func ensure_loaded() -> void:
 	var cfg := ConfigFile.new()
 	if SaveFile.read(cfg, SAVE_PATH, SaveFile.LEVEL_SCHEMA) != OK:
 		return
-	current_level = clampi(int(cfg.get_value("levels", "current", 1)), 1, LEVELS.size())
-	max_unlocked = clampi(int(cfg.get_value("levels", "max", 1)), 1, LEVELS.size())
+	var raw_cur := int(cfg.get_value("levels", "current", 1))
+	var raw_max := int(cfg.get_value("levels", "max", 1))
 	first_clear = cfg.get_value("levels", "first_clear", {}) as Dictionary
 	tutorial_done = cfg.get_value("levels", "tutorial_done", {}) as Dictionary
 	preview = cfg.get_value("levels", "preview", {}) as Dictionary
+	var ver := int(cfg.get_value("levels", "version", 1))
 	# v2：旧存档里的教学 done 是调参/探针写进去的，清掉，保证玩家能看到强制教学
-	if int(cfg.get_value("levels", "version", 1)) < SAVE_VERSION:
+	if ver < 2:
 		tutorial_done = {}
+	# v3：教学关从十关缩成九关（移除原第二关）——关卡号与首通标记整体前移一位
+	if ver < 3:
+		if raw_cur > 2:
+			raw_cur -= 1
+		if raw_max > 2:
+			raw_max -= 1
+		var fc3: Dictionary = {}
+		for k_v in first_clear.keys():
+			var n3 := int(k_v)
+			if n3 == 2:
+				continue
+			fc3[str(n3 - 1 if n3 > 2 else n3)] = first_clear[k_v]
+		first_clear = fc3
+		if not preview.is_empty() and int(preview.get("lv", 0)) > 2:
+			preview["lv"] = int(preview["lv"]) - 1
+	current_level = clampi(raw_cur, 1, LEVELS.size())
+	max_unlocked = clampi(raw_max, 1, LEVELS.size())
 
 static func save() -> void:
 	_write_levels(preview)
@@ -140,27 +154,27 @@ static func config(level: int = -1) -> Dictionary:
 static func waves(level: int = -1) -> int:
 	return int(config(level).get("waves", 5))
 
-# 十关循环用现有 16 只 Boss 的 4 阶：1-3 关一阶，4-6 二阶，7-9 三阶，10 四阶
+# 九关循环用现有 16 只 Boss 的 4 阶：1-2 关一阶，3-5 二阶，6-8 三阶，9 四阶
 static func tutorial_l1_done() -> bool:
 	return tutorial_was_done("l1_wen") and tutorial_was_done("l1_attr") and tutorial_was_done("l1_aug") and tutorial_was_done("l1_yuhu")
 
 static func god_count(level: int = -1) -> int:
 	var lv := current_level if level < 0 else level
-	if lv < 5:
+	if lv < 4:
 		return 0
-	return mini(6, 2 + (lv - 5))
+	return mini(6, 2 + (lv - 4))
 
 static func god_ids(level: int = -1) -> Array:
 	return GOD_ORDER.slice(0, god_count(level))
 
 static func boss_tier(level: int = -1) -> int:
 	var lv := current_level if level < 0 else level
-	# 按设计稿：1-3 关一阶，4-6 二阶，7-9 三阶，10 四阶
-	if lv <= 3:
+	# 九关版：1-2 关一阶，3-5 二阶，6-8 三阶，9 四阶
+	if lv <= 2:
 		return 1
-	if lv <= 6:
+	if lv <= 5:
 		return 2
-	if lv <= 9:
+	if lv <= 8:
 		return 3
 	return 4
 
@@ -172,8 +186,8 @@ static func show_button(kind: String, level: int = -1) -> bool:
 	return bool(sh.get(kind, false))
 
 # 卡池门控：id = key_tier_idx
-# L1 无卡；L2 成长初/中；L3 +经济初/中；L4 +危途；L5 家传不走抽卡；
-# L6 全系高级；L7 全系特级
+# L1 只给基础成长卡；L2 +经济；L3 +危途；L4 家传（不走抽卡）；
+# L5 全系中档；L6+ 全系高阶
 static func card_allowed(id: String, level: int = -1) -> bool:
 	var lv := current_level if level < 0 else level
 	var parts := id.split("_")
@@ -187,19 +201,19 @@ static func card_allowed(id: String, level: int = -1) -> bool:
 	if key in LINE_GROWTH:
 		pass
 	elif key in LINE_ECON:
-		if lv < 3:
+		if lv < 2:
 			return false
-		# 第三关经济线只先给灵晶/文钱；杀敌数/直接奖励留到第四关
-		if lv == 3 and key in ["exp", "bounty"]:
+		# 第二关经济线只先给灵晶/文钱；杀敌数/直接奖励留到第三关
+		if lv == 2 and key in ["exp", "bounty"]:
 			return false
 	elif key in LINE_DANGER:
-		if lv < 4:
+		if lv < 3:
 			return false
 	else:
 		return false
-	if lv <= 5:
+	if lv <= 4:
 		return tier <= 1
-	if lv == 6:
+	if lv == 5:
 		return tier <= 2
 	return tier <= 3
 

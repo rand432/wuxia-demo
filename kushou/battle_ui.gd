@@ -102,7 +102,7 @@ var _detail_pips: Array = []
 var _deck_count_lb: Label
 # 总计页：顶部分类钮（卡组 / 宝物 / 组合）
 var _tot_tabs: Array = []
-var _tot_keys: Array = ["bond", "combo"]
+var _tot_keys: Array = ["bond", "combo", "pool"]
 var _tot_tab := "combo"          # 默认先看「组合」（玩家最关心的已合成列表）
 var _tot_btn: Button = null
 var _devoured: Array = []          # 被吞噬的炫名单卡（组合页里也显示）
@@ -110,6 +110,8 @@ var _combo_boost := {}             # 组合名 → 效果增幅（羁绊换来�
 var _combo_frac := {}              # 整数类组合的小数余额（+40% 攒两次给一次）
 var _sys_combos := {}              # 普通卡组合名集合（跟家传组合重名时，按普通卡算）
 var _tot_deck_root: Control = null
+var _tot_pool_root: Control = null      # 卡池分页（这一局还能抽到的卡）
+var _tot_pool_page := 0
 var _tot_bond_root: Control = null
 var _exit_layer: Control
 var _toast_lb: RichTextLabel
@@ -220,7 +222,7 @@ var _elem_mod := {}
 var _shiny_rolled := {}
 var _shiny_used := {}
 var _equip_vuln := 0.0               # 黑市拿到装备/神器后，偷偷给怪的易伤
-var _family_shiny_ready := false     # 第五关：第二组家传合成后，下一手必出炫彩
+var _family_shiny_ready := false     # 第四关：第二组家传合成后，下一手必出炫彩
 var _family_shiny_done := false
 # v5 召唤物
 var _minions: Array = []
@@ -2687,8 +2689,8 @@ func _roll_draw() -> void:
 	for id_v in _pool:
 		if _family_card_allowed(str(id_v)):
 			cands.append(id_v)
-	# 第四关暗抬危途线：危险卡在抽卡池里权重 ×2，玩家更容易摸到增怪/挑战收益
-	if LevelState.current_level == 4:
+	# 第三关暗抬危途线：危险卡在抽卡池里权重 ×2，玩家更容易摸到增怪/挑战收益
+	if LevelState.current_level == 3:
 		var weighted: Array = []
 		for id_v in cands:
 			weighted.append(id_v)
@@ -2713,8 +2715,8 @@ func _roll_draw() -> void:
 			if str(cc.get("ancestor", "")) != "":
 				fam.append(id_v)
 		cands = fam
-	# 第九关：主角家传权重再抬一档
-	if LevelState.current_level == 9:
+	# 第八关：主角家传权重再抬一档
+	if LevelState.current_level == 8:
 		var zj: Array = []
 		for id_v in cands:
 			zj.append(id_v)
@@ -2733,7 +2735,7 @@ func _roll_draw() -> void:
 	if shiny_id != "" and randf() < 0.80:
 		cands.erase(shiny_id)
 		cands.push_front(shiny_id)
-	# 第五关：第二组家传后，下一手必出其中一位请神的炫彩卡
+	# 第四关：第二组家传后，下一手必出其中一位请神的炫彩卡
 	if _family_shiny_ready:
 		_family_shiny_ready = false
 		_family_shiny_done = true
@@ -2785,8 +2787,8 @@ func _roll_shiny_check(cards: Array) -> void:
 		if _shiny_used.has(aid) or _shiny_rolled.has(aid):
 			continue
 		var shiny_p := 0.04
-		if LevelState.current_level == 9 and aid == "zhujue":
-			shiny_p = 0.20   # 第九关只对主角炫彩卡大幅提升
+		if LevelState.current_level == 8 and aid == "zhujue":
+			shiny_p = 0.20   # 第八关只对主角炫彩卡大幅提升
 		if randf() < shiny_p:
 			_shiny_rolled[aid] = true
 			var sid := "shiny_" + aid
@@ -3455,8 +3457,8 @@ func _on_core_kill(n: int) -> void:
 		_bm.add_kill(kn)   # 黑市没开放前不喂杀敌数，避免开局弹“黑市升到 Lv”
 	_add_exp(20 * kn)                      # v2：杀 1 只 +20 经验
 	_add_wen(int(round(float(WEN_KILL_BASE + WEN_KILL_WAVE * int(_core.wave)) * (1.0 + _kill_pct / 100.0))))
-	if LevelState.current_level == 2:
-		_gain_crystal(1)   # 只有第二关靠普通击杀补灵晶；第三关起让经济线说话
+	if LevelState.current_level == 1:
+		_gain_crystal(1)   # 只有第一关靠普通击杀补灵晶；第二关起让经济线说话
 	if _qianzhi:
 		for i in kn:
 			_core.summon_minion("纸人", Color(0.95, 0.93, 0.86), 0.72, 0.5, 8.0 / 30.0, 1.0, 0.0, 99, "", "paper")
@@ -3790,7 +3792,7 @@ func _grant_first_clear(lv: int) -> void:
 		GameState.curio_shards += int(r["curio_shards"])
 	if r.has("new_cards"):
 		GameState.new_cards_unlocked = true
-		_toast("新卡组已解锁 · 敬请期待第十一关")
+		_toast("新卡组已解锁 · 九关全通")
 	if r.has("shards"):
 		var sh: Dictionary = r["shards"]
 		for k in sh.keys():
@@ -3921,7 +3923,7 @@ func _maybe_level_button_tutorial() -> void:
 			target = _chal_btn
 			text = "挑战会刷出额外怪，收益更高"
 		5:
-			return   # 第五关的请神教学改到第一次攒到请神次数时再出
+			return   # 第四关的请神教学改到第一次攒到请神次数时再出
 		6:
 			key = "l6_market"
 			target = _market_tile
@@ -4998,9 +5000,13 @@ func _set_tot_tab(k: String) -> void:
 		return
 	_tot_bond_root.visible = k == "bond"
 	_combined_icons.visible = k == "combo"
+	if _tot_pool_root != null:
+		_tot_pool_root.visible = k == "pool"
 	_combined_detail.visible = false
 	if k == "bond":
 		_refresh_tot_bond()
+	elif k == "pool":
+		_refresh_tot_pool()
 	else:
 		_refresh_combined()
 
@@ -5073,6 +5079,162 @@ func _show_bond_detail(b: Dictionary) -> void:
 			y += 30.0
 	_btn("×", Rect2(592, 302, 34, 30), 20, Color(0.97, 0.93, 0.85), DIM,
 		func(): _combined_detail.visible = false, _combined_detail)
+
+# ============================================================
+# 卡池分页：这一局还能抽到的卡（含「4% 触发后躺在池里还没选」的彩蛋卡）
+#   只显示 _pool 里现存的卡：抽走的卡会从池里移除，所以这里就是「还能摸到什么」
+# ============================================================
+const POOL_PER_PAGE := 12
+
+func _pool_sorted_ids() -> Array:
+	var ids: Array = []
+	for id_v in _pool:
+		var cid := str(id_v)
+		if _card_db.has(cid):
+			ids.append(cid)
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var ca: Dictionary = _card_db.get(a, {})
+		var cb: Dictionary = _card_db.get(b, {})
+		var sa := 2 if bool(ca.get("shiny", false)) else (1 if ca.has("ancestor") else 0)
+		var sb := 2 if bool(cb.get("shiny", false)) else (1 if cb.has("ancestor") else 0)
+		if sa != sb:
+			return sa > sb
+		var qa := int(ca.get("quality", 2))
+		var qb := int(cb.get("quality", 2))
+		if qa != qb:
+			return qa > qb
+		return str(ca.get("name", "")) < str(cb.get("name", ""))
+	)
+	return ids
+
+func _refresh_tot_pool() -> void:
+	if _tot_pool_root == null:
+		return
+	for ch in _tot_pool_root.get_children():
+		ch.queue_free()
+	var ids := _pool_sorted_ids()
+	var total := ids.size()
+	var n_shiny := 0
+	for id_v in ids:
+		if bool((_card_db.get(str(id_v), {}) as Dictionary).get("shiny", false)):
+			n_shiny += 1
+	var pages := maxi(1, ceili(float(total) / float(POOL_PER_PAGE)))
+	_tot_pool_page = clampi(_tot_pool_page, 0, pages - 1)
+	_lbl("卡池 %d 张（彩蛋 %d）　·　第 %d/%d 页　·　点图标看详情" % [total, n_shiny, _tot_pool_page + 1, pages],
+		Vector2(0, 0), Vector2(600, 26), 16, DIM, _tot_pool_root)
+	if total == 0:
+		_lbl("卡池是空的 · 这一轮已经抽完了", Vector2(0, 40), Vector2(600, 30), 20,
+			Color(0.55, 0.48, 0.36), _tot_pool_root)
+		return
+	var start := _tot_pool_page * POOL_PER_PAGE
+	for i in mini(POOL_PER_PAGE, total - start):
+		var cid := str(ids[start + i])
+		var c: Dictionary = _card_db[cid]
+		var ic := PoolIcon.new()
+		ic.position = Vector2(float(i % 4) * 146.0, 40.0 + float(i / 4) * 152.0)
+		ic.size = Vector2(132, 132)
+		ic.title = str(c.get("name", ""))
+		ic.quality = int(c.get("quality", 2))
+		ic.shiny = bool(c.get("shiny", false))
+		ic.family = c.has("ancestor") and not bool(c.get("shiny", false))
+		ic.pressed.connect(func() -> void: _show_pool_detail(cid))
+		_tot_pool_root.add_child(ic)
+	if pages > 1:
+		var pb := _btn("◀", Rect2(0, 500, 60, 40), 20, Color(0.09, 0.08, 0.07, 0.98), LIGHT,
+			func() -> void:
+				_tot_pool_page = maxi(0, _tot_pool_page - 1)
+				_refresh_tot_pool(), _tot_pool_root)
+		pb.disabled = _tot_pool_page <= 0
+		var nb := _btn("▶", Rect2(560, 500, 60, 40), 20, Color(0.09, 0.08, 0.07, 0.98), LIGHT,
+			func() -> void:
+				_tot_pool_page = mini(pages - 1, _tot_pool_page + 1)
+				_refresh_tot_pool(), _tot_pool_root)
+		nb.disabled = _tot_pool_page >= pages - 1
+
+func _show_pool_detail(cid: String) -> void:
+	var c: Dictionary = _card_db.get(cid, {})
+	if c.is_empty():
+		return
+	for ch in _combined_detail.get_children():
+		ch.queue_free()
+	_combined_detail.visible = true
+	var p := Panel.new()
+	p.position = Vector2(140, 300)
+	p.size = Vector2(440, 392)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.97, 0.93, 0.85, 0.99)
+	sb.set_corner_radius_all(9)
+	sb.border_color = QUALITY_COLORS[clampi(int(c.get("quality", 2)) - 1, 0, 4)]
+	sb.set_border_width_all(7)
+	p.add_theme_stylebox_override("panel", sb)
+	_combined_detail.add_child(p)
+	var shiny := bool(c.get("shiny", false))
+	var fam := c.has("ancestor")
+	var aid := str(c.get("ancestor", ""))
+	var tag := "彩蛋卡" if shiny else ("家传卡 · " + str(c.get("ancestor_name", "")) if fam else "普通卡")
+	_lbl(str(c.get("name", "")), Vector2(170, 322), Vector2(360, 40), 30, INK, _combined_detail, HORIZONTAL_ALIGNMENT_CENTER)
+	_lbl(tag, Vector2(170, 366), Vector2(360, 28), 19, Color(0.46, 0.20, 0.10), _combined_detail, HORIZONTAL_ALIGNMENT_CENTER)
+	var y := 404.0
+	if shiny:
+		_lbl("吞尽家传：" + str(c.get("shiny_self", "")), Vector2(170, y), Vector2(380, 26), 18, INK, _combined_detail)
+		y += 30.0
+		var n := 0
+		for cid_v in _cards:
+			if str((_card_db.get(str(cid_v), {}) as Dictionary).get("ancestor", "")) == aid:
+				n += 1
+		_lbl("当前可吞 %d 张 → 文钱 +%d · 灵晶 +%d · 伤害 +%d%%" % [n, 150 * n, 20 * n, 10 * n],
+			Vector2(170, y), Vector2(380, 26), 18, Color(0.46, 0.20, 0.10), _combined_detail)
+		y += 30.0
+		_lbl("不选会一直留在卡池里 — 可以等家传集齐再拿", Vector2(170, y), Vector2(380, 26), 16, DIM, _combined_detail)
+	else:
+		_lbl("组合：「%s」%s" % [str(c.get("combo_name", "")), str(c.get("combo_text", ""))],
+			Vector2(170, y), Vector2(380, 26), 18, INK, _combined_detail)
+		y += 30.0
+		_lbl("本卡：" + str(c.get("own_text", "")), Vector2(170, y), Vector2(380, 26), 17, INK, _combined_detail)
+	_btn("×", Rect2(592, 302, 34, 30), 20, Color(0.97, 0.93, 0.85), DIM,
+		func(): _combined_detail.visible = false, _combined_detail)
+
+# 卡池图标：品质描边 + 卡名 + 角标（彩蛋 / 家传）
+class PoolIcon extends Control:
+	const F := preload("res://fonts/ink.ttf")
+	const QC := [Color(0.54,0.48,0.38), Color(0.31,0.48,0.29), Color(0.18,0.42,0.45), Color(0.42,0.29,0.48), Color(0.72,0.53,0.16)]
+	signal pressed
+	var title := ""
+	var quality := 2
+	var shiny := false
+	var family := false
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+	func _draw() -> void:
+		var q := clampi(quality - 1, 0, 4)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.96, 0.93, 0.86, 0.98)
+		sb.set_corner_radius_all(8)
+		sb.border_color = QC[q]
+		sb.set_border_width_all(5)
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		if shiny:
+			var cols := [Color(0.85,0.28,0.30), Color(0.93,0.58,0.22), Color(0.90,0.80,0.28),
+				Color(0.38,0.70,0.42), Color(0.32,0.62,0.85), Color(0.62,0.42,0.82)]
+			for i in 6:
+				var sp := StyleBoxFlat.new()
+				sp.bg_color = Color(0, 0, 0, 0)
+				sp.set_corner_radius_all(9)
+				sp.border_color = cols[i]
+				sp.set_border_width_all(2)
+				draw_style_box(sp, Rect2(Vector2(-2.0 - float(i) * 2.0, -2.0 - float(i) * 2.0),
+					size + Vector2(4.0 + float(i) * 4.0, 4.0 + float(i) * 4.0)))
+		draw_string(F, Vector2(4, size.y - 16), title, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8, 15,
+			Color(0.20, 0.16, 0.12))
+		if family:
+			draw_rect(Rect2(6, 6, 22, 20), Color(0.30, 0.44, 0.26))
+			draw_string(F, Vector2(6, 22), "家", HORIZONTAL_ALIGNMENT_CENTER, 22, 14, Color(0.98, 0.92, 0.78))
+		if shiny:
+			draw_rect(Rect2(size.x - 30, 6, 24, 20), Color(0.64, 0.22, 0.15))
+			draw_string(F, Vector2(size.x - 30, 22), "彩", HORIZONTAL_ALIGNMENT_CENTER, 24, 14, Color(0.98, 0.92, 0.78))
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			pressed.emit()
 
 # 羁绊图标：品阶描边 + 墨字圆章 + 右上进度角标
 class BondIcon extends Control:
@@ -5482,8 +5644,8 @@ func _activate_ancestor_set(sid: String, first: Dictionary, ids: Array) -> void:
 		arc["quality"] = int(c0.get("quality", 2))
 	_ancestor_combos.append(arc)
 	_play_merge_fx(arc, ids)
-	if LevelState.current_level == 5 and _ancestor_combos.size() == 2 and not _family_shiny_done:
-		_family_shiny_ready = true   # 第五关是请神引导：第二组家传后必出一张炫彩
+	if LevelState.current_level == 4 and _ancestor_combos.size() == 2 and not _family_shiny_done:
+		_family_shiny_ready = true   # 第四关是请神引导：第二组家传后必出一张炫彩
 	_add_ancestor_effects(ai, first.get("effects", {}))
 	if ai == "zhujue":
 		_apply_hero_passive(first.get("effects", {}))
@@ -5692,7 +5854,7 @@ func _trigger_combos(trigger: String) -> void:
 	if _combined_layer != null and _combined_layer.visible:
 		_refresh_combined()
 
-# 第四关挑战刷怪减半，危途“挑战收益”卡偷偷补 1.5 倍，保住风险换收益
+# 危途线的收益缩放（目前是直通：1.0 倍；留作以后按关卡收紧的接口）
 func _peril_scale(v: float) -> float:
 	return v
 
@@ -6257,8 +6419,8 @@ func _build_combined() -> void:
 	_combined_layer.add_child(panel)
 	_lbl("总 计", Vector2(60, 166), Vector2(260, 46), 34, INK, _combined_layer)
 	_btn("×", Rect2(624, 170, 44, 36), 22, Color(0.95, 0.91, 0.83), DIM, func(): _show_combined(false), _combined_layer)
-	# 顶部分类钮：宝物 / 组合
-	var tabs := [["bond", "宝物"], ["combo", "组合"]]
+	# 顶部分类钮：宝物 / 组合 / 卡池
+	var tabs := [["bond", "宝物"], ["combo", "组合"], ["pool", "卡池"]]
 	_tot_tabs.clear()
 	for i in tabs.size():
 		var b := _btn(str(tabs[i][1]), Rect2(60.0 + float(i) * 140.0, 216, 128, 42), 20,
@@ -6270,6 +6432,12 @@ func _build_combined() -> void:
 	_tot_bond_root.size = Vector2(620, 640)
 	_tot_bond_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_combined_layer.add_child(_tot_bond_root)
+	_tot_pool_root = Control.new()
+	_tot_pool_root.position = Vector2(50, 280)
+	_tot_pool_root.size = Vector2(620, 640)
+	_tot_pool_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tot_pool_root.visible = false
+	_combined_layer.add_child(_tot_pool_root)
 	_combined_icons = Control.new()
 	_combined_icons.position = Vector2(50, 280)
 	_combined_icons.size = Vector2(620, 640)
@@ -7350,7 +7518,7 @@ func _roll_god() -> void:
 		_hide_god_pick()
 		return
 	var n := 1
-	if LevelState.current_level >= 7:
+	if LevelState.current_level >= 6:
 		n = 2   # 后续关请神改成二选一（仍按固定顺序取前两位未请的）
 	n = mini(n, cands.size())
 	var total_w := float(n) * 250.0 + float(n - 1) * 24.0
@@ -9781,8 +9949,8 @@ func _q_roll() -> void:
 		return
 	var wave := int(_core.wave)
 	var tw: Array = Q_TIER_W[0] if wave <= 2 else (Q_TIER_W[1] if wave == 3 else Q_TIER_W[2])
-	if LevelState.current_level == 4:
-		tw = [5.0, 25.0, 45.0, 25.0]   # 第四关奇遇：困难和特殊权重抬高
+	if LevelState.current_level == 3:
+		tw = [5.0, 25.0, 45.0, 25.0]   # 第三关奇遇：困难和特殊权重抬高
 	var roll := randf() * 100.0
 	var tier := 0
 	var acc := 0.0
