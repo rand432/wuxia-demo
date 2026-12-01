@@ -1,0 +1,54 @@
+﻿分组,键,描述,默认值,最小值,最大值,类型
+基础属性,hp_rec,生命恢复,0,-70000000000000,70000000000000,
+基础属性,hp_rec_percent,百分比生命恢复,1,0,10000000000,
+基础属性,strength,力量,0,0,70000000000000,
+基础属性,critical_dmg,暴击伤害(%),100,0,70000000000000,
+基础属性,cd_reduce,冷却缩减(%),0,-70000000000000,80,
+基础属性,attack_speed,攻击速度(%),100,50,1000,
+基础属性,dmg_reduction,伤害减免(%),0,-70000000000000,90,
+基础属性,pene_mag_ratio,法术穿透(%),0,0,100,
+基础属性,pene_phy_ratio,物理穿透(%),0,0,100,
+基础属性,attack_mag,法术攻击力,0,0,70000000000000,
+基础属性,dodge_rate,躲避率(%),0,-70000000000000,70000000000000,
+基础属性,attack_interval,攻击间隔,1,0.2,70000000000000,
+基础属性,attack_range,攻击范围,0,0,700000000000,
+自定义属性,zVFjdk7fEfGeWck8Jm4XY4,技能资源恢复(%),1,-100,100,Fixed
+自定义属性,g1-sE07jEfG7rMk8Jm4XYy,物理减免(%),0,-70000000000000,90,Fixed
+自定义属性,X7ne2k7jEfGOyMk8Jm4XY2,物理伤害(%),0,-70000000000000,70000000000000,Fixed
+自定义属性,ch9st07jEfGDYck8Jm4XYx,法术伤害(%),0,-70000000000000,70000000000000,Fixed
+自定义属性,mUmGO07jEfG+pck8Jm4XY6,法术减免(%),0,-70000000000000,90,Fixed
+自定义属性,FSbZVVHvEfGLR+2vb0lohI,攻击技能资源恢复(%),0,0,100,Fixed
+自定义属性,tbuD-VH8EfGSee2vb0lohA,大招计数,0,0,70000000000000,Fixed
+自定义属性,0p5c9FUyEfGYgSPzC+N6Ol,固伤,0,0,70000000000000,Fixed
+自定义属性,eRSm2FZqEfG0wru2xUWcLZ,物理暴击(%),0,-10000,70000000000000,Fixed
+自定义属性,eWXTWlZqEfGV5bu2xUWcLY,物理爆伤(%),0,-10000,70000000000000,Fixed
+自定义属性,eiHgu1ZqEfGFybu2xUWcLX,法术暴击(%),0,-10000,70000000000000,Fixed
+自定义属性,elomVlZqEfGrEbu2xUWcLc,法术爆伤(%),0,-10000,70000000000000,Fixed
+自定义属性,vMuZ41ZzEfGo47u2xUWcLT,普攻力量,0,0,70000000000000,Fixed
+自定义属性,vRgtDVZzEfGtZbu2xUWcLV,普攻敏捷,0,0,70000000000000,Fixed
+自定义属性,xB3qHlZzEfG4kbu2xUWcLT,普攻智力,0,0,70000000000000,Fixed
+自定义属性,x-YxGVZzEfGXEbu2xUWcLX,普攻攻击,0,0,70000000000000,Fixed
+自定义属性,yv2BaVZzEfGXjbu2xUWcLW,技能力量,0,0,70000000000000,Fixed
+自定义属性,y0ySTVZzEfGl0bu2xUWcLU,技能敏捷,0,0,70000000000000,Fixed
+自定义属性,y397y1ZzEfGCgbu2xUWcLX,技能智力,0,0,70000000000000,Fixed
+自定义属性,y7JiqFZzEfG9kbu2xUWcLb,技能攻击,0,0,70000000000000,Fixed
+自定义属性,cDm3n1dNEfGeywncLUR9kQ,攻击伤害(%),0,-10000,70000000000000,Fixed
+自定义属性,cJo+c1dNEfGZAQncLUR9kX,技能伤害(%),0,-10000,70000000000000,Fixed
+自定义属性,QZwl6ldQEfGS3wncLUR9kU,伤害力量,0,0,70000000000000,Fixed
+自定义属性,QdbLZ1dQEfG4VwncLUR9kQ,伤害敏捷,0,0,70000000000000,Fixed
+自定义属性,Qgm2CVdQEfG3cwncLUR9ke,伤害智力,0,0,70000000000000,Fixed
+自定义属性,Qj8k0VdQEfG5FwncLUR9kc,伤害攻击,0,0,70000000000000,Fixed
+自定义属性,nSPOCFpQEfGYVU+GNw9haG,治疗加成(%),0,-10000,70000000000000,Fixed
+自定义属性,nZFWkVpQEfGBlk+GNw9haM,护盾加成(%),0,-10000,70000000000000,Fixed
+自定义属性,aPOiE1pWEfGnfU+GNw9haL,普攻主属性,0,0,70000000000000,Fixed
+自定义属性,aSaheVpWEfGAs0+GNw9haN,技能主属性,0,0,70000000000000,Fixed
+自定义属性,ak2eVlpWEfGVbE+GNw9haB,伤害主属性,0,0,70000000000000,Fixed
+自定义属性,m8Q5zV3iEfGztN8NDfXDIF,本次伤害无视防御,0,0,1,Fixed
+自定义属性,yscxM2bVEfGzLuW5X9wQOq,攻击回血(%),0,-100,100,Fixed
+自定义属性,RpZ6snQ-EfGowCkSmGxvlh,大招伤害(%),0,-100,70000000000000,Fixed
+自定义属性,YlSUCXRDEfGxrykSmGxvlk,英雄技能伤害(%),0,-100,70000000000000,Fixed
+自定义属性,SU8x46q9EfG0iP-E2WwHWl,闪避对技能减伤,0,0,70000000000000,Fixed
+主属性转换,strength,力量→ hp_max×0.5,,,,
+主属性转换,agility,敏捷→ attack_phy×0.5,,,,
+主属性转换,intelligence,智力→ mp_max×2.5,,,,
+主属性转换,main,主属性→ attack_phy×0.7,,,,
