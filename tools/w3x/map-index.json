@@ -1983,6 +1983,22 @@
   "wtsCount": 0
  },
  {
+  "file": "D:\\1\\魔兽争霸3冰封王座\\Maps\\dz\\rpg\\99B5EF2E866971F67EFAAC9E391E71E0.w3x",
+  "size": 6331930,
+  "hdr": {
+   "base": 512,
+   "fmt": 0,
+   "hash": 512,
+   "block": 469
+  },
+  "w3i": 639,
+  "name": "涓у案绂佸尯 6.0.0",
+  "author": "鍧氭灉csshx@tom.com",
+  "desc": "涓€娆惧兊灏稿皠鍑诲悎浣滆繃鍏崇被娓告垙",
+  "version": 25,
+  "wtsCount": 529
+ },
+ {
   "file": "D:\\1\\魔兽争霸3冰封王座\\Maps\\dz\\rpg\\9A9BDE2B1B10574E909244109B7501DA.w3x",
   "size": 195505631,
   "hdr": {
@@ -2070,6 +2086,22 @@
   "name": "风暴探险之将军冢V1.01",
   "author": "LC光明",
   "desc": "地图由LC光明制作，如果你觉得地图还算有意思的话，欢迎评论支持。",
+  "version": 25,
+  "wtsCount": 0
+ },
+ {
+  "file": "D:\\1\\魔兽争霸3冰封王座\\Maps\\dz\\rpg\\ABF7FC0B0A80C407DD1DCC67F0E21139.w3x",
+  "size": 187885315,
+  "hdr": {
+   "base": 512,
+   "fmt": 0,
+   "hash": 8192,
+   "block": 4105
+  },
+  "w3i": 732,
+  "name": "魔兽刷刷刷",
+  "author": "温情",
+  "desc": "没有说明",
   "version": 25,
   "wtsCount": 0
  },

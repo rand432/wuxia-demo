@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import { explode } from "./pkw.mjs";
+import { fixText } from "./mojibake.mjs";
 
 const cryptTable = new Uint32Array(0x500);
 {
@@ -275,11 +276,11 @@ export function decodeText(buf) {
   if (!buf) return "";
   const utf8 = buf.toString("utf8");
   const bad = (utf8.match(/\uFFFD/g) || []).length;
-  if (bad === 0) return utf8;
+  if (bad === 0) return fixText(utf8);
   try {
     const dec = new TextDecoder("gbk", { fatal: false });
     const gbk = dec.decode(buf);
-    return gbk.length >= utf8.length ? gbk : utf8;
+    return fixText(gbk.length >= utf8.length ? gbk : utf8);
   } catch { return utf8; }
 }
 
