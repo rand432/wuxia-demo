@@ -4269,7 +4269,7 @@ func _refresh_str_tile() -> void:
 				s = "Lv%d·可批升" % _str_lv
 				hot = true
 			elif _in_boss_preparation() and _wen >= _str_cost():
-				s = "Lv%d·可升1级" % _str_lv
+				s = "Lv%d·可升%d级" % [_str_lv, _str_affordable_steps().x]
 				hot = true
 			else:
 				s = "Lv%d 差%d" % [_str_lv, diff]
@@ -4292,11 +4292,15 @@ func _open_bm() -> void:
 func _on_str_main() -> void:
 	if _run_over:
 		return
-	if _in_boss_preparation() and _wen >= _str_cost():
-		_on_str_tile()
-		return
 	if _str_pending:
 		_open_aug_pick()
+		return
+	if _in_boss_preparation() and _wen >= _str_cost() and _wen < _str_batch_cost():
+		var plan := _str_affordable_steps()
+		if plan.x == 1:
+			_on_str_tile()
+		else:
+			_apply_str_batch(plan.x, plan.y)
 		return
 	if _str_lv <= 0:
 		_on_str_tile()
@@ -4360,6 +4364,17 @@ func _str_batch_cost() -> int:
 		total += _str_cost_at(_str_lv + i)
 	return total
 
+func _str_affordable_steps() -> Vector2i:
+	var total := 0
+	var n := 0
+	for lv in range(_str_lv, _str_next_node()):
+		var cost := _str_cost_at(lv)
+		if total + cost > _wen:
+			break
+		total += cost
+		n += 1
+	return Vector2i(n, total)
+
 func _str_batch_upgrade() -> void:
 	if _str_pending:
 		_open_aug_pick()
@@ -4369,12 +4384,14 @@ func _str_batch_upgrade() -> void:
 	if _wen < total:
 		_toast("批升需要 %d 文钱（现有 %d）" % [total, _wen])
 		return
+	_apply_str_batch(n, total)
+
+func _apply_str_batch(n: int, total: int) -> void:
 	_wen -= total
 	_dbg_wen_out += total
 	if _coin_lb != null:
 		_coin_lb.text = str(_wen)
-	for i in n:
-		_str_lv += 1
+	_str_lv += n
 	print("[STR] t=%.1f batch lv=%d cost=%d" % [_run_time, _str_lv, total])
 	_act("str_batch", "n=%d lv=%d cost=%d" % [n, _str_lv, total])
 	_apply_str_levels(n)
