@@ -1,0 +1,156 @@
+{
+  "reason": "非 S 级语音备份（可恢复）",
+  "date": "2026-12-02",
+  "files": [
+    {
+      "card": "ip_xy_hero2",
+      "series": "ip_xiyou",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_xy_hero3",
+      "series": "ip_xiyou",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_xy_hero5",
+      "series": "ip_xiyou",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_dp_hero2",
+      "series": "ip_doupo",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_dp_hero3",
+      "series": "ip_doupo",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_ys_hero3",
+      "series": "ip_yuanshen",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_ys_hero4",
+      "series": "ip_yuanshen",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_cq_hero1",
+      "series": "ip_chuanqi",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_cq_hero2",
+      "series": "ip_chuanqi",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_cq_hero3",
+      "series": "ip_chuanqi",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_sg_hero5",
+      "series": "ip_sanguo",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_sg_hero6",
+      "series": "ip_sanguo",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_xj_hero4",
+      "series": "ip_xianjian",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_xj_hero5",
+      "series": "ip_xianjian",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_hy_hero4",
+      "series": "ip_huoying",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_hy_hero5",
+      "series": "ip_huoying",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_yx_hero3",
+      "series": "ip_youxiwang",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_yx_hero4",
+      "series": "ip_youxiwang",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_yx_hero5",
+      "series": "ip_youxiwang",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_xj_e1",
+      "series": "ip_xianjian",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_dp_e1",
+      "series": "ip_doupo",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_ys_e1",
+      "series": "ip_yuanshen",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_bk_e1",
+      "series": "ip_baokemeng",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_cq_e1",
+      "series": "ip_chuanqi",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_wow_hero4",
+      "series": "ip_wow",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_wow_hero5",
+      "series": "ip_wow",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_bk_hero3",
+      "series": "ip_baokemeng",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_bk_hero4",
+      "series": "ip_baokemeng",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_jj_hero4",
+      "series": "ip_jojo",
+      "path": "<sid>/<card>.mp3"
+    },
+    {
+      "card": "ip_jj_hero5",
+      "series": "ip_jojo",
+      "path": "<sid>/<card>.mp3"
+    }
+  ]
+}

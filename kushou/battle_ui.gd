@@ -343,6 +343,10 @@ var _wen := 0
 var _kills := 0
 var _series_kills_run := {}   # 时空裂缝：本局各系列击杀累计（局末落盘）
 var _series_trigs: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
+var _hero_video_played := {}    # 角色卡专属彩蛋视频（每局每角色最多一次）
+var _voice_count := 0           # 本局语音播放次数（防审美疲劳）
+var _last_voice_ms := 0
+var _hero_video_count := 0      # 本局角色专属视频次数
 var _crystal := 100
 var _crystal_lb: Label
 var _draw_paid := false
@@ -586,7 +590,9 @@ func _layout_portrait_window() -> void:
 	offset_right = W * 0.5
 	offset_top = -H * 0.5
 	offset_bottom = H * 0.5
-	var margin := extra * 0.5
+	_apply_portrait_margin(extra * 0.5)
+
+func _apply_portrait_margin(margin: float) -> void:
 	if _upper_hud != null:
 		_upper_hud.position.y = -margin
 	if _lower_hud != null:
@@ -2968,7 +2974,7 @@ func _note_series_kills(n: int) -> void:
 			if SeriesProgress.grant_ultimate(sid):
 				var ult := str(SeriesData.series(sid).get("ultimate", ""))
 				_toast("%s · 明线完成：%s" % [line_name, ult])
-				_play_beat(line_name, "明线完成 · " + ult, "chapter")
+				_play_line_end(sid)
 		var got := SeriesProgress.roll_hidden(sid, randf())
 		if got != "":
 			_toast("彩蛋！" + got)
@@ -6639,9 +6645,57 @@ func _apply_series_own(c: Dictionary) -> void:
 	d[k] = float(c.get("own_val", 0))
 	_apply_own(d)
 
+# 走完一条线：终极台词 + 彩蛋 BGM（assets/series/<线id>/end.ogg，可选）
+func _play_line_end(sid: String) -> void:
+	var s: Dictionary = SeriesData.series(sid)
+	var ult := str(s.get("ult_card", ""))
+	_play_beat(str(s.get("name", sid)), "明线完成 · " + str(s.get("ultimate", "")), "chapter", sid, ult)
+	var bgm := "res://assets/series/%s/end.ogg" % sid
+	if FileAccess.file_exists(bgm):
+		var ap := AudioStreamPlayer.new()
+		ap.stream = _load_audio(bgm)
+		if ap.stream != null:
+			ap.volume_db = -4.0
+			add_child(ap)
+			ap.play()
+			ap.finished.connect(func() -> void:
+				if is_instance_valid(ap):
+					ap.queue_free())
+
+# 角色卡专属彩蛋视频：抽到高人气角色时 20% 播 3.5 秒片段（每局每角色一次）
+func _maybe_play_hero_video(cid: String) -> void:
+	if _no_ui or _run_over or not cid.contains("_hero"):
+		return
+	if _hero_video_played.has(cid):
+		return
+	var c: Dictionary = SeriesData.card(cid)
+	if c.is_empty():
+		return
+	var sid := str(c.get("series", ""))
+	var p := SeriesData.video_path(sid, cid)
+	if not ResourceLoader.exists(p):
+		return
+	if _hero_video_count >= HERO_VIDEO_MAX_PER_RUN:
+		return
+	if randf() > 0.2:
+		return
+	_hero_video_played[cid] = true
+	_hero_video_count += 1
+	_play_video_beat(p)
+
 # 抽到系列卡时播一句台词（有 assets/series/<线id>/<卡id>.mp3 才播）
+# 频控：每局最多 8 次语音、两次之间至少 12 秒，避免审美疲劳
+const VOICE_MAX_PER_RUN := 8
+const VOICE_MIN_GAP_MS := 12000
+const HERO_VIDEO_MAX_PER_RUN := 2
+
 func _play_card_voice(cid: String) -> void:
 	if _no_ui:
+		return
+	if _voice_count >= VOICE_MAX_PER_RUN:
+		return
+	var now := Time.get_ticks_msec()
+	if _last_voice_ms > 0 and now - _last_voice_ms < VOICE_MIN_GAP_MS:
 		return
 	var c: Dictionary = SeriesData.card(cid)
 	if c.is_empty():
@@ -6665,6 +6719,8 @@ func _play_card_voice(cid: String) -> void:
 	ap.volume_db = -6.0
 	add_child(ap)
 	ap.play()
+	_voice_count += 1
+	_last_voice_ms = now
 	ap.finished.connect(func() -> void:
 		if is_instance_valid(ap):
 			ap.queue_free())
@@ -7021,6 +7077,7 @@ func _add_card(id: String) -> void:
 		_apply_series_own(c)
 		_series_register(c)
 		_play_card_voice(id)
+		_maybe_play_hero_video(id)
 	if bool(c.get("entry", false)):
 		for uid in c.get("unlock_ids", []):
 			var us := str(uid)

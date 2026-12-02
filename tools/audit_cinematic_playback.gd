@@ -3,6 +3,7 @@ extends SceneTree
 const Battle := preload("res://kushou/battle_ui.tscn")
 const Audio := preload("res://shared/audio.gd")
 const Iso := preload("res://tools/test_isolation.gd")
+const LevelState := preload("res://shared/level_state.gd")
 
 func _initialize() -> void:
 	var error := Iso.verify()
@@ -28,6 +29,9 @@ func _press_skip(overlay: Control) -> void:
 		root.push_input(event, true)
 
 func _run() -> void:
+	# 其他用例可能留下当前教学关号，视频回归固定到无强制提示的首关。
+	LevelState.ensure_loaded()
+	LevelState.current_level = 1
 	var battle = Battle.instantiate()
 	root.add_child(battle)
 	await create_timer(0.65).timeout

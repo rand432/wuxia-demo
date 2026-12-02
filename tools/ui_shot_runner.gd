@@ -52,12 +52,13 @@ func _ready() -> void:
 		node = load("res://kushou/result_view.gd").new()
 	else:
 		node = load(scene_path).instantiate()
+	var battle_portrait: bool = node.has_method("_apply_portrait_margin")
 	var holder := Control.new()
 	holder.size = Vector2(720, 1280)
 	if emulate_window:
 		var s := minf(float(target_w) / 720.0, float(target_h) / 1280.0)
 		holder.scale = Vector2(s, s)
-		if fill_window:
+		if fill_window and not battle_portrait:
 			holder.size = Vector2(720.0, float(target_h) / s)
 			holder.position = Vector2((target_w - 720.0 * s) * 0.5, 0.0)
 		else:
@@ -66,6 +67,8 @@ func _ready() -> void:
 	holder.add_child(node)
 	if node is Control:
 		(node as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if emulate_window and battle_portrait:
+		node._apply_portrait_margin(maxf(0.0, (float(target_h) / holder.scale.y - 1280.0) * 0.5))
 	if scene_path.find("forge_sheet") >= 0 and node.has_method("open"):
 		node.open("weapon")
 	if node.has_method("_show_god_pick"):
