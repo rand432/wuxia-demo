@@ -10,6 +10,7 @@ var target_h := 800
 var emulate_window := false
 var fill_window := false
 var skill_id := ""
+var family_stars := -1
 var level := 6
 
 func _ready() -> void:
@@ -26,6 +27,7 @@ func _ready() -> void:
 		if arg.begins_with("--emulate="): emulate_window = arg.get_slice("=", 1) == "1"
 		if arg.begins_with("--fill="): fill_window = arg.get_slice("=", 1) == "1"
 		if arg.begins_with("--skill="): skill_id = arg.get_slice("=", 1)
+		if arg.begins_with("--stars="): family_stars = int(arg.get_slice("=", 1))
 		if arg.begins_with("--level="): level = int(arg.get_slice("=", 1))
 		if arg.begins_with("--size="):
 			var w := arg.get_slice("=", 1).split("x")
@@ -132,6 +134,27 @@ func _ready() -> void:
 		core._hero_cd = 0.0
 		core.tap_at(Vector2(460, 520), Vector2(260, 520))
 		await _wait(140)
+		await _capture(vp, out_path)
+		get_tree().quit(0)
+		return
+	if action == "ram":
+		var core = node._core
+		core.hero_pos = Vector2(352, 560)
+		for i in 5:
+			var f: Dictionary = core._spawn_foe("normal", 1.0, 1.0)
+			f["x"] = 290.0 + i * 40.0
+			f["y"] = 485.0
+			f["hp"] = 5000.0
+			f["hp_max"] = 5000.0
+			f["still"] = true
+		if family_stars >= 0:
+			node._hero_token._ram_roll_scale = 1.35 if family_stars >= 3 else 1.0
+		node._draw_charge = 1
+		node._pick_god("gundilong")
+		node._mp = 999.0
+		node._mp_max = 999.0
+		node._cast_skill(0)
+		await _wait(100)
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return
