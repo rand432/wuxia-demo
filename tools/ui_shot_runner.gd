@@ -188,6 +188,15 @@ func _ready() -> void:
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return
+	if action == "drawwait":
+		node._crystal = 999
+		node._show_draw(true)
+		await _wait(2000)
+		await _capture(vp, out_path)
+		node._show_draw(false)
+		await _wait(120)
+		get_tree().quit(0)
+		return
 	if action == "draw":
 		node._show_draw(true)
 		await _wait(300)
