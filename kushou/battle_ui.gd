@@ -18,6 +18,7 @@ const TutorialOverlay := preload("res://kushou/tutorial_overlay.gd")
 const AncestorData := preload("res://kushou/ancestor_data.gd")
 const SeriesData := preload("res://shared/series_data.gd")
 const SeriesProgress := preload("res://shared/series_progress.gd")
+const ChapterProgress := preload("res://shared/chapter_progress.gd")
 const AttackFx := preload("res://kushou/attack_fx.gd")
 const HazardTelegraph := preload("res://kushou/hazard_telegraph.gd")
 const BlackMarket := preload("res://kushou/black_market.gd")
@@ -130,6 +131,7 @@ var _chips := {}
 var _chal_btn = null
 var _tut = null
 var _boss_spawned := false
+var _boss_hp_reference_attack := -1.0
 var _market_tile = null
 var _draw_tile = null
 var _lv := 1
@@ -2889,13 +2891,6 @@ func _note_series_kills(n: int) -> void:
 
 # 局末落盘：解锁 toast / 彩蛋判定已在击杀时就地播过，这里只写盘
 # 失败累计：未完成的线连败 3 次 → 开启暗线（走岔）
-# 正式章节：通关记录章内关号（只增不减）
-func _note_chapter_clear() -> void:
-	if LevelState.chapter_run <= 1:
-		return
-	var cp := preload("res://shared/chapter_progress.gd")
-	cp.mark_clear(LevelState.chapter_run, LevelState.chapter_level)
-
 func _note_series_defeat() -> void:
 	if not SeriesProgress.crack_open:
 		return
@@ -3405,6 +3400,18 @@ func _field_input_allowed() -> bool:
 func _in_boss_preparation() -> bool:
 	return _core != null and _max_wave > 1 and int(_core.wave) == _max_wave and not _boss_spawned
 
+func _capture_boss_hp_reference() -> void:
+	if _boss_hp_reference_attack < 0.0 and int(_core.wave) >= _max_wave:
+		# 同一局第一次进入末波时锁定血量参考，末波消费或回潮不会让首领随之变厚。
+		_boss_hp_reference_attack = _core.attr_final("atk")
+
+func _begin_scheduled_wave(wave: int) -> void:
+	_core.set_wave(wave)
+	_capture_boss_hp_reference()
+	_core.wave_reset_quota()
+	_spawn_typed_foes()
+	_wave_clock = 0.0
+
 func _grant_treasure_milestones(w: int) -> void:
 	var lv := int(LevelState.current_level)
 	if lv < 3 or _max_wave <= 0:
@@ -3437,6 +3444,7 @@ func _schedule_tick(dt: float) -> void:
 			_wave_settled[i] = true
 			_on_wave_clear(i)
 	if w >= _max_wave:
+		_capture_boss_hp_reference()
 		_wave_clock += dt
 		_core.boss_required = true
 		if not _boss_spawned and _core.wave_spawn_complete():
@@ -3445,7 +3453,7 @@ func _schedule_tick(dt: float) -> void:
 				_boss_spawned = true
 				_refresh_str_tile()
 				print("[SCHED] boss wave=%d normal_alive=%d live=%d" % [w, normal_alive, _core.live_foes()])
-				_core.start_boss(LevelState.boss_tier(), "")
+				_core.start_boss(LevelState.boss_tier(), "", _boss_hp_reference_attack)
 		# 首领登场后拿到增怪卡，仍需等新增的末波定额投放并击败。
 		if _boss_spawned and not _core.boss_alive and _core.wave_spawn_complete() and _core.wave_alive(w, 1) == 0:
 			if not _wave_settled.has(w):
@@ -3459,10 +3467,7 @@ func _schedule_tick(dt: float) -> void:
 	if _wave_clock >= _wave_interval() and _core.wave_spawn_complete():
 		_wave_issued[w] = true
 		print("[SCHED] advance %d->%d live=%d clock=%.1f" % [w, w + 1, _core.live_foes(), _wave_clock])
-		_core.set_wave(w + 1)
-		_core.wave_reset_quota()
-		_spawn_typed_foes()
-		_wave_clock = 0.0
+		_begin_scheduled_wave(w + 1)
 
 func _toast_card(name: String, quality: int, tail: String) -> void:
 	var col: String = QUALITY_COLORS[clampi(quality - 1, 0, 4)].to_html(false)
@@ -3884,10 +3889,7 @@ func _on_hero_down() -> void:
 	# 这一波直接判负：不给奖励，立刻进下一波（最后一波打输 = 本局结束）
 	_toast("第 %d 波没打下来 · 命 -%d" % [failed_wave, loss])
 	if failed_wave < _max_wave:
-		_core.set_wave(failed_wave + 1)
-		_core.wave_reset_quota()
-		_spawn_typed_foes()
-		_wave_clock = 0.0
+		_begin_scheduled_wave(failed_wave + 1)
 	else:
 		_end_run(false)
 	if _life <= 0:
@@ -3897,9 +3899,15 @@ func _on_hero_down() -> void:
 var _result_layer: ResultView = null
 var _fallen_guardian: TokenActor
 var _unrecorded_clear_level := 0
+var _unrecorded_chapter_clear := Vector2i.ZERO
 var _result_save_pending := false
 
 func _save_result() -> Error:
+	if _unrecorded_chapter_clear.x > 1:
+		var chapter_err := ChapterProgress.mark_clear(_unrecorded_chapter_clear.x, _unrecorded_chapter_clear.y)
+		if chapter_err == OK:
+			_unrecorded_chapter_clear = Vector2i.ZERO
+		return chapter_err
 	var SaveFile := preload("res://shared/save_file.gd")
 	var err := SaveFile.recover()
 	if err != OK or _unrecorded_clear_level == 0:
@@ -3928,20 +3936,21 @@ func _clear_merge_fx() -> void:
 	_merge_pending.clear()
 
 func _end_run(win: bool) -> void:
-	if win:
-		_note_chapter_clear()
+	if _run_over:
+		return
 	_flush_series_kills()
 	if not win:
 		_note_series_defeat()
 	_clear_merge_fx()
 	_clear_skill_motion()
-	if _run_over:
-		return
 	if _core != null:
 		_refresh_wave_hud(int(_core.wave), win)
 		_refresh_vitals_hud()
 	if win:
-		_unrecorded_clear_level = LevelState.current_level
+		if LevelState.chapter_run > 1:
+			_unrecorded_chapter_clear = Vector2i(LevelState.chapter_run, LevelState.chapter_level)
+		else:
+			_unrecorded_clear_level = LevelState.current_level
 		_result_save_pending = _save_result() != OK
 		# 局内文钱不结转：局外是局外（首通奖励单独发，见 _grant_first_clear）。
 		if OS.get_environment("DSH_DEBUG") != "":
@@ -8656,9 +8665,7 @@ func _backwash() -> void:
 	_core.boss_alive = false
 	_boss_spawned = false
 	_chal_all_cd()
-	_core.set_wave(nw)
-	_core.wave_reset_quota()
-	_spawn_typed_foes()
+	_begin_scheduled_wave(nw)
 	_last_wave = nw
 	_run_cleared = false
 	_refresh_wave_hud(nw)

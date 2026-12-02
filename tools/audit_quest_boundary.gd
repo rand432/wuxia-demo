@@ -112,6 +112,38 @@ func _run() -> void:
 	assert(b._q_offer.is_empty() and b._q_giveup == 1 and b._q_pop == null)
 	b.queue_free()
 	await process_frame
+	# 末波开场保留到期的空槽，空档恢复后只发一次。首领登场后不再发新奇遇。
+	b = _battle()
+	c = b._core
+	c.set_wave(b._max_wave)
+	b._q_t = b._q_interval()
+	b._wave_clock = 2.0
+	b._q_tick(0.0)
+	assert(b._q_offer.is_empty() and b._q_seen == 0)
+	b._wave_clock = 5.0
+	b._q_tick(0.0)
+	assert(not b._q_offer.is_empty() and b._q_seen == 1)
+	b._q_decline()
+	c.boss_alive = true
+	b._boss_spawned = true
+	b._q_t = b._q_interval()
+	b._q_tick(1.0)
+	assert(b._q_offer.is_empty() and b._q_seen == 1)
+	# 已接任务仍在首领战中计时和结算。
+	b._q_activate(_quest(b, "xj"))
+	b._q_tick(60.0)
+	assert(b._q_done == 1)
+	b._q_t = b._q_interval()
+	c.boss_alive = false
+	b._q_tick(0.0)
+	assert(b._q_offer.is_empty() and b._q_seen == 1)
+	# 回潮撤销首领状态并回到前一波时，可以重新收到已到期的机会。
+	b._boss_spawned = false
+	c.set_wave(b._max_wave - 1)
+	b._q_tick(0.0)
+	assert(not b._q_offer.is_empty() and b._q_seen == 2)
+	b.queue_free()
+	await process_frame
 	# 死亡/核心停止/结算后，各入口不复活、不扣款、不发奖、不继续倒计时。
 	for mode in ["dead", "stopped", "result"]:
 		b = _battle()

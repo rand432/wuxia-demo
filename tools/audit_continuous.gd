@@ -124,7 +124,12 @@ func _process(_dt: float) -> bool:
 	_check("死亡清场不补发旧波奖", not b._rewarded_waves.has(6) and b._wen == wen_after_down)
 	# D. 末波首领 ≤6
 	var wmax := int(b._max_wave)
-	core.foes.clear(); core.set_wave(wmax); core.wave_reset_quota()
+	core.foes.clear()
+	core.foe_mul = 20.0 # 确保本用例命中随攻击计算的气血安全阀。
+	b._begin_scheduled_wave(wmax)
+	var entry_attack := float(core.attr_final("atk"))
+	_check("末波进场时锁定首领气血参考", is_equal_approx(b._boss_hp_reference_attack, entry_attack))
+	b._apply_flat_growth(20.0, 0.0)
 	core._wave_spawned = core._wave_quota
 	core.boss_required = true
 	core.boss_alive = false; core.boss_spawned_once = false
@@ -141,12 +146,19 @@ func _process(_dt: float) -> bool:
 			killed += 1
 	b._schedule_tick(0.0)
 	_check("末波 ≤6 杂兵出首领", bool(b._boss_spawned) and bool(core.boss_alive))
+	var first_boss: Dictionary = core._boss_foe(false)
+	_check("末波攻击成长生效且首领气血不跟涨", is_equal_approx(core.attr_final("atk"), entry_attack + 20.0)
+		and is_equal_approx(float(first_boss.get("hp_max", 0.0)), entry_attack * 1.6 * 25.0))
 	# D2. 杂兵同时清完，调度同一帧才生成首领。
 	core.foes.clear()
 	core.boss_alive = false; core.boss_spawned_once = false
 	b._boss_spawned = false
+	b._apply_flat_growth(-30.0, 0.0)
 	b._schedule_tick(0.0)
 	_check("末波杂兵先清完仍等首领", core.boss_alive and not b._rewarded_waves.has(wmax) and not b._run_over)
+	var weaker_boss: Dictionary = core._boss_foe(false)
+	_check("末波攻击降低时仍适用当前安全阀", is_equal_approx(float(weaker_boss.get("hp_max", 0.0)),
+		float(core.attr_final("atk")) * 1.6 * 25.0))
 	# 首领已经登场后拿到增怪效果，新增的末波定额也必须实际投放。
 	b._wave_extra += 1
 	b._push_run_mods()

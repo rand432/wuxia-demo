@@ -718,7 +718,7 @@ func spawn_challenge(kind_i: int, n: int, show_banner := true) -> int:
 # 叫 boss（阶 1~4）
 #   v18c：**可以点名一只**（关卡专属 boss）。点名时阶由它在 BOSS_TIER 里的位置决定
 #   （表按 4 阶 × 4 只排好，与 STAGES 一关一只对应）；没点名 = 阶内随机。
-func start_boss(tier: int, boss_name := "") -> void:
+func start_boss(tier: int, boss_name := "", hp_reference_attack := -1.0) -> void:
 	var nm := boss_name
 	if nm == "":
 		nm = stage_boss
@@ -794,8 +794,13 @@ func start_boss(tier: int, boss_name := "") -> void:
 		hp_cap_secs = 25.0
 	var hero_hp := float(hero.get("hp_max", 200.0))
 	f["atk"] = minf(float(f["atk"]), hero_hp * atk_cap_ratio)
-	var dps := float(hero.get("atk", 12.0)) * 1.6
-	f["hp"] = minf(float(f["hp"]), dps * hp_cap_secs)
+	var current_attack := float(hero.get("atk", 12.0))
+	var cap_attack := minf(current_attack, hp_reference_attack) if hp_reference_attack >= 0.0 else current_attack
+	var raw_hp := float(f["hp"])
+	f["hp"] = minf(raw_hp, cap_attack * 1.6 * hp_cap_secs)
+	if OS.get_environment("DSH_DEBUG") != "":
+		print("[BOSS_CAP] L%d wave=%d raw=%.1f final=%.1f reference_atk=%.2f spawn_atk=%.2f" %
+			[stage_lv, wave, raw_hp, float(f["hp"]), cap_attack, current_attack])
 	f["hp_max"] = float(f["hp"])
 	f["bname"] = str(d["name"])
 	f["bskill"] = str(d.get("skill", ""))

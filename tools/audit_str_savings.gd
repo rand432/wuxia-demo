@@ -30,6 +30,33 @@ func _run() -> void:
 	b._refresh_str_tile()
 	_check("差 1 文显示还差", b._str_tile.sub.contains("差1") and not b._str_tile.hot)
 	_check("不足时不显示批升钮", b._str_batch_btn == null or not b._str_batch_btn.visible)
+	# 敌人继续进场时，末波允许玩家从底栏看出已有的单升选项。
+	b._wen = b._str_cost()
+	b._core.set_wave(b._max_wave)
+	b._refresh_wave_hud(b._max_wave)
+	_check("首领前提示可单升", b._str_tile.sub.contains("可升1级") and b._str_tile.hot)
+	var single_cost: int = b._str_cost()
+	var prep_wen: int = b._wen
+	b._str_tile.pressed.emit()
+	_check("首领前点击单升只扣一次且不打开面板", b._str_lv == 6 and b._wen == prep_wen - single_cost and b._str_menu == null)
+	b._str_lv = 5
+	b._wen = b._str_batch_cost() - 1
+	b._refresh_str_tile()
+	_check("首领前展示当前可负担等级数", b._str_tile.sub.contains("可升4级"))
+	var partial_cost: int = b._str_cost_at(5) + b._str_cost_at(6) + b._str_cost_at(7) + b._str_cost_at(8)
+	prep_wen = b._wen
+	b._str_tile.pressed.emit()
+	_check("首领前一键连升且不越过进阶", b._str_lv == 9 and b._wen == prep_wen - partial_cost and not b._str_pending)
+	b._str_lv = 5
+	b._wen = b._str_batch_cost()
+	b._refresh_str_tile()
+	b._str_tile.pressed.emit()
+	_check("首领前足额仍可选批升", b._str_lv == 5 and b._str_menu != null and b._str_menu.visible)
+	b._hide_str_menu()
+	b._wen -= 1
+	b._boss_spawned = true
+	b._refresh_str_tile()
+	_check("首领登场后恢复批升提示", b._str_tile.sub.contains("差1") and not b._str_tile.hot)
 	# 恰好足额
 	b._wen = b._str_batch_cost()
 	b._refresh_str_tile()
