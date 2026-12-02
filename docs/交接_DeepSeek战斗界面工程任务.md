@@ -1736,3 +1736,11 @@
 - `probe_chapter_run` PASS：chapter_run+waves_override=12、显式3波=15、正常9关=18
 - 仅波数/入口参数，不等于首章1-2完整实玩；裂缝/迁移/角色A/B/真人/真机仍缺
 - 说明：`docs/交付_收尾_九关章节_2026-12-02.md`
+
+## 收尾章节探针（2026-12-02）
+
+- chapter_progress PASS：菜单/前两胜结算/写失败重试/磁盘重载/解锁链
+- chapter_unlock PASS：ch5 ip_wow、ch6 ip_xiyou、重复计数2
+- series_crack PASS：关闭→打开首线→60杀c1入池（13→14）
+- 未覆盖首章1-2完整战斗、旧版本档迁移、真人/真机/QA88章节
+- 说明：`docs/交付_收尾_章节探针_2026-12-02.md`
