@@ -33,6 +33,7 @@ var unit_name := ""
 var bar_w := 72.0
 var name_col := Color(0.99, 0.94, 0.81)
 var challenge_kind := -1
+var chapter_elite := false
 var guardian := false
 var _ram_roll := -1.0
 var _ram_roll_scale := 1.0
@@ -576,7 +577,7 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, radius * 0.86, side - 0.83, side + 0.83, 10, Color(1.0, 0.79, 0.47, 0.82), 2.2, true)
 	if frost_chilled:
 		draw_arc(Vector2.ZERO, radius * 0.92, 0.10, PI - 0.10, 16, Color(0.61, 0.87, 1.0, 0.72), 2.2, true)
-	if (challenge_kind >= 0 or guardian or role == "dragon") and _death_t < 0.0:
+	if (challenge_kind >= 0 or guardian or chapter_elite or role == "dragon") and _death_t < 0.0:
 		var color := ring_col
 		var ring_radius := radius * 0.98
 		draw_circle(Vector2.ZERO, ring_radius, Color(color, 0.11), true, -1.0, true)
@@ -622,7 +623,7 @@ func _draw() -> void:
 			draw_line(start, start + direction * (4.0 + 14.0 * p), Color(0.16, 0.15, 0.13, 0.8 * (1.0 - p)), 2.5 * (1.0 - p) + 0.5, true)
 	# 头顶血条（照困兽那只怪：厚一点、带深色描边、绿→黄→红）
 	if show_bar and _death_t < 0.0:
-		var tagged := challenge_kind >= 0 or guardian
+		var tagged := challenge_kind >= 0 or guardian or chapter_elite
 		var show_health := not compact_bar or hp_ratio < 0.995
 		if not show_health and not tagged:
 			return
@@ -643,7 +644,7 @@ func _draw() -> void:
 			draw_string_outline(UI_FONT, label_position, unit_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.10, 0.08, 0.06, 0.9))
 			draw_string(UI_FONT, label_position, unit_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, name_col)
 		if tagged:
-			var tag: String = ["钱", "晶", "书", "宝", "战"][challenge_kind] if challenge_kind >= 0 else "首"
+			var tag: String = ["钱", "晶", "书", "宝", "战"][challenge_kind] if challenge_kind >= 0 else ("精" if chapter_elite else "首")
 			var plaque := Rect2(bx - 24, by - 6, 20, 22)
 			if compact_bar:
 				plaque = Rect2(bx - 20 if show_health else -8.5, by - 5, 17, 17)

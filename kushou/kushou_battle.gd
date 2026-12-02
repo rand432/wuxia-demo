@@ -5640,6 +5640,14 @@ var kill_normal := 0                # v13w：普通怪击杀数（成就「嗜�
 
 signal elite_down()
 const ELITE_NAME := "典狱长的走狗"
+const CHAPTER_ELITE_NAME := "狱狼"
+
+func spawn_chapter_elite() -> Dictionary:
+	var elite := _spawn_foe("chapter_elite", 6.0, 1.35, false, 1, CHAPTER_ELITE_NAME)
+	if not elite.is_empty():
+		elite["wave_tag"] = wave
+		elite["scale"] = 1.40
+	return elite
 
 # 猎杀任务：往怪群里塞一只精英（大怪）
 func spawn_elite(n := 1) -> void:

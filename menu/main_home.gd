@@ -156,13 +156,7 @@ func _start_chapter(ci: int) -> void:
 		LevelState.waves_override = 0
 		LevelState.current_level = clampi(_stage + 1, 1, LevelState.LEVELS.size())
 	else:
-		var first := 1
-		for i in ci - 1:
-			first += int(LevelState.CHAPTERS[i].get("levels", 10))
-		var lvl := CP.start_level(ci)
-		LevelState.chapter_level = lvl
-		LevelState.waves_override = CL.waves(first + lvl - 1)
-		LevelState.current_level = LevelState.LEVELS.size()
+		CL.configure_chapter_run(ci, CP.start_level(ci))
 	UI.navigate(self, "res://menu/loading.tscn")
 
 func _close_chapters() -> void:

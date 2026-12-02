@@ -128,6 +128,9 @@ var _acquired := {}
 # v2 波次 / 经验 / 升级（波次推进 + 升级点亮请神）
 const MAX_WAVE := 5
 var _max_wave := 5
+var _chapter_elite_required := false
+var _chapter_elite: Dictionary = {}
+var _chapter_boss_stage := false
 var _chips := {}
 var _chal_btn = null
 var _tut = null
@@ -429,6 +432,8 @@ func _entry_named_foes() -> Array[String]:
 		names.append(str(entry["name"]))
 	if LevelState.show_button("challenge"):
 		names.append_array(BattleCore.CHAL_FOE_NAME)
+	if ChapterLevels.is_elite(ChapterLevels.global_level(LevelState.chapter_run, LevelState.chapter_level)):
+		names.append(BattleCore.CHAPTER_ELITE_NAME)
 	return names
 
 func _ending_boss_tier() -> int:
@@ -482,6 +487,9 @@ func _ready() -> void:
 	Aud.play_battle_music()
 	var _t_ready := Time.get_ticks_usec()
 	_max_wave = LevelState.waves()
+	var chapter_stage := ChapterLevels.global_level(LevelState.chapter_run, LevelState.chapter_level)
+	_chapter_elite_required = ChapterLevels.is_elite(chapter_stage)
+	_chapter_boss_stage = ChapterLevels.is_boss(chapter_stage)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var th := Theme.new()
 	th.default_font = FONT
@@ -3456,6 +3464,8 @@ func _schedule_tick(dt: float) -> void:
 	if _run_over or _core == null or not _core.running:
 		return
 	var w := int(_core.wave)
+	if _chapter_elite_required and w >= ceili(_max_wave * 0.5):
+		_try_spawn_chapter_elite()
 	_grant_treasure_milestones(w)
 	if not _wave_issued.has(w) and _core.wave_spawn_complete():
 		_wave_issued[w] = true
@@ -3482,7 +3492,8 @@ func _schedule_tick(dt: float) -> void:
 				print("[SCHED] boss wave=%d normal_alive=%d live=%d" % [w, normal_alive, _core.live_foes()])
 				_core.start_boss(_ending_boss_tier(), "", _boss_hp_reference_attack)
 		# 首领登场后拿到增怪卡，仍需等新增的末波定额投放并击败。
-		if _boss_spawned and not _core.boss_alive and _core.wave_spawn_complete() and _core.wave_alive(w, 1) == 0:
+		if _boss_spawned and not _core.boss_alive and _core.wave_spawn_complete() and _core.wave_alive(w, 1) == 0 \
+				and (not _chapter_elite_required or bool(_chapter_elite.get("_death_settled", false))):
 			if not _wave_settled.has(w):
 				_wave_settled[w] = true
 				_on_wave_clear(w)
@@ -3495,6 +3506,19 @@ func _schedule_tick(dt: float) -> void:
 		_wave_issued[w] = true
 		print("[SCHED] advance %d->%d live=%d clock=%.1f" % [w, w + 1, _core.live_foes(), _wave_clock])
 		_begin_scheduled_wave(w + 1)
+
+func _try_spawn_chapter_elite() -> void:
+	if bool(_chapter_elite.get("_death_settled", false)) or (not _chapter_elite.is_empty() and _core.foes.has(_chapter_elite)):
+		return
+	var foe: Dictionary = _core.spawn_chapter_elite()
+	if foe.is_empty():
+		return
+	_chapter_elite = foe
+	var at: Vector2 = _core.position + Vector2(float(foe["x"]), float(foe["y"]))
+	_spawn_pfx("arcane/rune-circle", at, 1.2, "gold", 1.5)
+	Aud.sfx("drum", -10.0)
+	_toast("章内精英 · " + BattleCore.CHAPTER_ELITE_NAME)
+	print("[CHAPTER_ELITE] wave=%d" % _core.wave)
 
 func _toast_card(name: String, quality: int, tail: String) -> void:
 	var col: String = QUALITY_COLORS[clampi(quality - 1, 0, 4)].to_html(false)
@@ -4068,6 +4092,17 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 	view.set_save_blocked(_result_save_pending)
 	view.replay_pressed.connect(func() -> void: _leave_result(true))
 	view.home_pressed.connect(func() -> void: _leave_result(false))
+	var next_stage := Vector2i.ZERO
+	var next_caption := ""
+	if win and LevelState.chapter_run > 1:
+		if LevelState.chapter_level < ChapterLevels.CHAPTER_LEVELS:
+			next_stage = Vector2i(LevelState.chapter_run, LevelState.chapter_level + 1)
+			next_caption = "下一关"
+		elif LevelState.chapter_run < LevelState.CHAPTERS.size():
+			next_stage = Vector2i(LevelState.chapter_run + 1, 1)
+			next_caption = "下一章"
+	if next_stage != Vector2i.ZERO:
+		view.continue_pressed.connect(_continue_chapter.bind(next_stage))
 	# 结局面特效仍由战斗舞台播放（特效系统不搬进视图）
 	view.on_presented = func(fx: String, pos: Vector2) -> void:
 		_spawn_pfx(fx, pos, 1.9, "holy" if win else "shadow", 1.8)
@@ -4082,6 +4117,7 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 		"bonds_done": _bonds_done,
 		"run_time": _run_time,
 		"chapter_rewards": _chapter_rewards,
+		"continue_caption": next_caption,
 	}
 	if reveal_delay > 0.0:
 		var reveal := create_tween().bind_node(view)
@@ -4099,6 +4135,15 @@ func _leave_result(replay: bool) -> void:
 		MenuUI.navigate(self, "res://menu/loading.tscn")
 	else:
 		MenuUI.navigate(self, "res://menu/main_home.tscn")
+
+func _continue_chapter(stage: Vector2i) -> void:
+	if not _run_over or _result_layer == null or not MenuUI.navigation_available(self):
+		return
+	if not _try_save_result_before_exit() or not ChapterProgress.chapter_unlocked(stage.x):
+		return
+	if MenuUI.navigate(self, "res://menu/loading.tscn") == OK:
+		ChapterLevels.configure_chapter_run(stage.x, stage.y)
+		SeriesProgress.unlock_for_chapter(stage.x)
 
 func prepare_window_close() -> bool:
 	# 正常关闭窗口时，给仍在内存里的首通结果一次保存机会。
@@ -5816,9 +5861,12 @@ func _foe_display_name(foe: Dictionary) -> String:
 
 func _make_foe_token(f: Dictionary):
 	var kind := str(f.get("kind", "normal"))
+	var chapter_elite := kind == "chapter_elite"
 	var boss := bool(f.get("boss", false))
 	var challenge := clampi(int(f.get("chal", -1)), -1, 4)
 	var rad := 52.0 if boss else 26.0
+	if chapter_elite:
+		rad = 39.0
 	if kind == "normal" and bool(f.get("brute", false)):
 		rad = 30.0
 	if challenge == 3:
@@ -5834,7 +5882,7 @@ func _make_foe_token(f: Dictionary):
 		ring = Color(0.42, 0.72, 0.95)        # 晶怪：亮蓝
 	elif kind == "chal":
 		ring = Color(0.68, 0.38, 0.88)        # 挑战怪：紫
-	elif boss:
+	elif boss or chapter_elite:
 		ring = Color(0.95, 0.62, 0.12)        # Boss：金橙
 	var title := _foe_display_name(f)
 	var frames: Texture2D = null
@@ -5855,12 +5903,13 @@ func _make_foe_token(f: Dictionary):
 	tk.round_mask = needs_mark
 	tk.challenge_kind = challenge
 	tk.guardian = boss and challenge < 0
-	tk.z_index = 6 if tk.guardian else 5
+	tk.chapter_elite = chapter_elite
+	tk.z_index = 6 if tk.guardian or chapter_elite else 5
 	tk.set_role("enemy")
 	tk.setup(foe_tex, rad, ring, false, frames)
 	tk.hp_ratio = 1.0
 	tk.show_bar = true
-	tk.bar_w = 84.0 if boss else 54.0
+	tk.bar_w = 84.0 if boss else (70.0 if chapter_elite else 54.0)
 	tk.unit_name = title
 	var mark: Label = tk.get_meta("mark") if tk.has_meta("mark") else null
 	if needs_mark:
@@ -6652,7 +6701,11 @@ func _on_boss_arrived(_tier: int) -> void:
 	_spawn_pfx("shadow/dark-explosion", p, 1.7, "shadow", 1.9)
 	_core._shake = maxf(float(_core._shake), 15.0)
 	_core._banner_t = 0.0 # 入场名牌已由战斗界面显示。
-	_boss_intro_show(p, str(b.get("name", "首领")) if not b.is_empty() else "首领")
+	var title := str(b.get("name", "首领"))
+	if _chapter_boss_stage:
+		var chapter: Dictionary = LevelState.CHAPTERS[LevelState.chapter_run - 1]
+		title = "%s · %s" % [chapter["name"], title]
+	_boss_intro_show(p, title)
 	_cam_zoom_to(1.05, 0.75)     # 首领战：镜头推近，压场
 
 # 首领登场演出：战场压暗 → 聚光罩住首领 → 名字大字弹入

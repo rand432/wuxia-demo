@@ -90,11 +90,20 @@ static func material_mul(level: int) -> float:
 	return base
 
 static func clear_rewards(ci: int, lvl: int) -> Dictionary:
-	var level := TUTORIAL_LEVELS + (ci - 2) * CHAPTER_LEVELS + lvl
-	var mul := material_mul(level)
+	var mul := material_mul(global_level(ci, lvl))
 	return {
 		"shards": roundi(2.0 * mul),
 		"forge_mat": roundi(2.0 * mul),
 		"curio_shards": roundi(mul),
 		"silver": roundi(50.0 * mul),
 	}
+
+static func global_level(ci: int, lvl: int) -> int:
+	return TUTORIAL_LEVELS + (ci - 2) * CHAPTER_LEVELS + lvl if ci > 1 else lvl
+
+static func configure_chapter_run(ci: int, lvl: int) -> void:
+	LS.chapter_run = ci
+	LS.chapter_level = lvl
+	LS.waves_override = waves(global_level(ci, lvl))
+	# 正式章节沿用教学结束后已解锁的对局功能。
+	LS.current_level = LS.LEVELS.size()

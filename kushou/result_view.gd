@@ -2,12 +2,13 @@ extends Control
 # ============================================================
 # kushou/result_view.gd —— 结算视图（从 battle_ui.gd 拆出）
 #
-#   · 自带：结局 CG、遮罩、纸框、标题、六行数据、两个按钮、入场动画
+#   · 自带：结局 CG、遮罩、纸框、标题、结算数据、操作按钮和入场动画
 #   · 不碰存档 / 首通 / 场景切换：按钮只发信号，去留由战斗层决定
 #   · 布局与文案沿用拆分前的数值（540×480 框、行距 37、按钮 380 等）
 # ============================================================
 signal replay_pressed
 signal home_pressed
+signal continue_pressed
 
 const UI := preload("res://shared/ui_kit.gd")
 const Aud := preload("res://shared/audio.gd")
@@ -132,15 +133,20 @@ func present(p: Dictionary) -> void:
 	_save_notice.visible = _save_blocked
 	var rewards: Dictionary = p.get("chapter_rewards", {})
 	if not rewards.is_empty():
-		_chapter_reward_label = _lbl("主角碎片 +%d  锻造石 +%d  奇物碎片 +%d  银两 +%d" %
+		_chapter_reward_label = _lbl("主角碎片 +%d　锻造石 +%d\n奇物碎片 +%d　银两 +%d" %
 			[rewards["shards"], rewards["forge_mat"], rewards["curio_shards"], rewards["silver"]],
-			Vector2(48, 346), Vector2(444, 30), 16, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
+			Vector2(48, 334), Vector2(444, 44), 18, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
+		_chapter_reward_label.add_theme_constant_override("line_spacing", 0)
 		_chapter_reward_label.add_theme_stylebox_override("normal", notice_paper)
 		_chapter_reward_label.visible = not _save_blocked
-	_btn("再来一局", Rect2(30, 380, 210, 64), 24, Color(0.86, 0.66, 0.24), Color(0.14, 0.11, 0.08),
-		func() -> void: replay_pressed.emit(), holder)
-	_btn("回主界面", Rect2(300, 380, 210, 64), 24, Color(0.93, 0.89, 0.80), INK,
-		func() -> void: home_pressed.emit(), holder)
+	var next_caption := str(p.get("continue_caption", ""))
+	if next_caption.is_empty():
+		_btn("再来一局", Rect2(30, 380, 210, 64), 24, Color(0.86, 0.66, 0.24), INK, replay_pressed.emit, holder)
+		_btn("回主界面", Rect2(300, 380, 210, 64), 24, Color(0.93, 0.89, 0.80), INK, home_pressed.emit, holder)
+	else:
+		_btn(next_caption, Rect2(30, 380, 152, 64), 24, Color(0.86, 0.66, 0.24), INK, continue_pressed.emit, holder)
+		_btn("再来一局", Rect2(194, 380, 152, 64), 22, Color(0.93, 0.89, 0.80), INK, replay_pressed.emit, holder)
+		_btn("回主界面", Rect2(358, 380, 152, 64), 22, Color(0.93, 0.89, 0.80), INK, home_pressed.emit, holder)
 	UI.Motion.pop(holder, false, 0.0)
 	UI.Motion.breathe(holder)
 	if on_presented.is_valid():
