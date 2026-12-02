@@ -531,7 +531,9 @@ func _ready() -> void:
 	_refresh_vitals_hud()
 	_setup_portrait_window()
 	_maybe_level_button_tutorial.call_deferred()
-	_schedule_l1_soft_hints.call_deferred()
+	if _is_opening_lesson():
+		_draw_hint_pending = not LevelState.tutorial_was_done("l1_soft_draw")
+		_strength_hint_pending = not LevelState.tutorial_was_done("l1_soft_str")
 	var fade := ColorRect.new()
 	fade.color = Color(0.03, 0.03, 0.04, 1.0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2469,7 +2471,7 @@ func _build_bottom() -> void:
 	_mate_tile = _tile(292, 1128, 124, "mate", "请神", false)
 	_mate_tile.visible = LevelState.show_button("mate")
 	_str_tile = _tile(426, 1128, 124, "skill", "强化", false)
-	# 强化固定隐藏：清完第一波的教学那一刻才亮出来（不因重玩而提前显示）
+	# 教学首关攒够文钱时亮出，其余关卡在第一波结算时亮出。
 	_str_tile.visible = false
 	_str_tile.hot = false
 	_str_batch_btn = _btn("批升", Rect2(_str_tile.position.x + 6, _str_tile.position.y - 52, _str_tile.size.x - 12, 40), 18,
@@ -2977,6 +2979,19 @@ func _roll_draw() -> void:
 			cands.erase(sid)
 			cands.push_front(sid)
 			_toast("炫彩卡现世")
+	if _is_opening_lesson() and _draw_paid_count == 1:
+		# 首抽优先提供三种能当场生效的基础属性，候选仍来自真实卡池。
+		var opening: Array = []
+		var remaining := ["atk", "def", "hp"]
+		for id_v in cands:
+			var card: Dictionary = _card_db[str(id_v)]
+			var series := str(card.get("series", ""))
+			if series in remaining:
+				opening.append(id_v)
+				remaining.erase(series)
+				if remaining.is_empty():
+					break
+		cands = opening + cands
 	# 同一手不重复出同一张卡（池里若有重复 id，这里兜住）
 	var uniq: Array = []
 	for id_u in cands:
@@ -3056,6 +3071,10 @@ func _show_draw(v: bool) -> void:
 				_toast("灵晶不足，不足以抽卡（一次要 %d）" % cost)
 				return
 			_build_draw()
+			if _draw_hint_pending:
+				_draw_hint_pending = false
+				LevelState.mark_tutorial("l1_soft_draw")
+			_hide_soft_hint()
 			_crystal -= cost
 			_draw_last_cost = cost
 			_draw_paid_count += 1
@@ -3065,6 +3084,8 @@ func _show_draw(v: bool) -> void:
 			_draw_paid = true
 		if _draw_view != null:
 			_draw_view.set_charge_text("已付 %d · 下一手 %d 灵晶" % [_draw_last_cost, _draw_cost()] if _draw_paid else "抽卡 · %d 灵晶" % _draw_cost())
+			if _is_opening_lesson() and _draw_paid_count == 1:
+				_draw_view.set_charge_text("首牌即生效 · 已付 %d" % _draw_last_cost)
 		_hide_aug_pick()
 		_hide_trea()
 		_hide_god_pick()
@@ -3479,6 +3500,8 @@ func _process(_delta: float) -> void:
 		if _run_over:
 			return
 		_run_time += _delta
+		if _draw_hint_pending or _strength_hint_pending:
+			_tick_opening_hints()
 		_combo_t += _delta
 		if _combo_t >= 6.0:
 			_combo_t -= 6.0
@@ -3919,6 +3942,7 @@ func _end_run(win: bool) -> void:
 			print("[RUN] lv=", LevelState.current_level, " wave=", _max_wave, " kills=", _kills,
 				" wen=", _wen, " crystal=", _crystal)
 	_run_over = true
+	_hide_soft_hint()
 	_clear_invocation_portrait()
 	_clear_lamp_field()
 	if _hero_token != null:
@@ -4072,15 +4096,25 @@ func _on_wave_clear(cleared_wave: int) -> void:
 	_curio_on_wave_clear(cleared_wave)       # 奇物：聚宝盆 / 续命灯
 	_toast("第 %d 波清空" % cleared_wave)
 	if cleared_wave == 1:
-		# 所有关卡：清完第 1 波亮出强化
+		# 教学首关在攒够文钱时就能强化，其余关卡清完第 1 波亮出。
 		if _str_tile != null:
 			_str_tile.visible = true
-			_str_tile.hot = true
-			_str_tile.queue_redraw()
-			_maybe_l1_soft_str()
+			_refresh_str_tile()
 
 var _soft_hints_shown := {}
 var _soft_hint_label: Label
+var _draw_hint_pending := false
+var _strength_hint_pending := false
+var _opening_growth_card := ""
+
+func _is_opening_lesson() -> bool:
+	return LevelState.current_level == 1 and LevelState.chapter_run <= 1
+
+func _hide_soft_hint() -> void:
+	if is_instance_valid(_soft_hint_label):
+		_soft_hint_label.hide()
+		_soft_hint_label.queue_free()
+	_soft_hint_label = null
 
 func _soft_hint(target: Control, text: String, key: String) -> void:
 	if _run_over or target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
@@ -4089,9 +4123,7 @@ func _soft_hint(target: Control, text: String, key: String) -> void:
 		return
 	_soft_hints_shown[key] = true
 	LevelState.mark_tutorial(key)
-	if is_instance_valid(_soft_hint_label):
-		_soft_hint_label.hide()
-		_soft_hint_label.queue_free()
+	_hide_soft_hint()
 	var lb := Label.new()
 	_soft_hint_label = lb
 	lb.text = text
@@ -4116,19 +4148,15 @@ func _soft_hint(target: Control, text: String, key: String) -> void:
 	tw.tween_property(lb, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(lb.queue_free)
 
-func _schedule_l1_soft_hints() -> void:
-	if int(LevelState.current_level) != 1:
+func _tick_opening_hints() -> void:
+	if is_instance_valid(_soft_hint_label):
 		return
-	await get_tree().create_timer(2.6).timeout
-	if _run_over: return
-	_soft_hint(_draw_tile, "花灵晶抽取本局卡牌", "l1_soft_draw")
-
-func _maybe_l1_soft_str() -> void:
-	if int(LevelState.current_level) != 1:
-		return
-	await get_tree().create_timer(3.0).timeout
-	if _run_over: return
-	_soft_hint(_str_tile, "花文钱提升本局属性", "l1_soft_str")
+	if _draw_hint_pending and _run_time >= 1.0 and _draw_tile != null and _draw_tile.hot:
+		_draw_hint_pending = false
+		_soft_hint(_draw_tile, "花灵晶抽卡，首张基础卡立即生效", "l1_soft_draw")
+	elif _strength_hint_pending and _str_tile != null and _str_tile.visible and _wen >= _str_cost():
+		_strength_hint_pending = false
+		_soft_hint(_str_tile, "花文钱提升本局属性", "l1_soft_str")
 
 func _tutorial(key: String, target: Node, text: String, cb: Callable) -> void:
 	if _run_over or _tut == null or not MenuUI.navigation_available(self):
@@ -4149,11 +4177,10 @@ func _maybe_level_button_tutorial() -> void:
 	var text := ""
 	match lv:
 		2:
-			if LevelState.tutorial_was_done("l1_soft_draw"):
+			if LevelState.chapter_run > 1 or LevelState.tutorial_was_done("l1_soft_draw"):
 				return
-			key = "l2_draw"
-			target = _draw_tile
-			text = "灵晶可以抽卡，组成卡组"
+			_soft_hint(_draw_tile, "花灵晶抽卡，凑齐同系卡可合成", "l2_draw")
+			return
 		3:
 			key = "l3_trea"
 			target = _trea_tile
@@ -4221,6 +4248,8 @@ func _str_cost() -> int:
 func _refresh_str_tile() -> void:
 	if _str_tile == null:
 		return
+	if not _str_tile.visible and _is_opening_lesson() and _wen >= _str_cost():
+		_str_tile.visible = true
 	var s := "待选进阶"
 	var hot := _str_pending
 	if not _str_pending:
@@ -4275,6 +4304,11 @@ func _on_str_tile() -> void:
 				"无法强化 · 需要 %d 文钱" % cost, Color(0.94, 0.42, 0.32), true)
 		return
 	_wen -= cost
+	if _strength_hint_pending:
+		_strength_hint_pending = false
+		LevelState.mark_tutorial("l1_soft_str")
+	if _soft_hints_shown.has("l1_soft_str"):
+		_hide_soft_hint()
 	_dbg_wen_out += cost
 	if _coin_lb != null:
 		_coin_lb.text = str(_wen)
@@ -6327,6 +6361,11 @@ func _activate_set(sid: String) -> void:
 		"combo_extra_key": str(first.get("combo_extra_key", "")),
 		"combo_extra_val": int(first.get("combo_extra_val", 0))}
 	_combined.append(rec)
+	# 首牌已提前给过自身属性，合成展示完整卡面合计，实际只发余额。
+	if _opening_growth_card in ids:
+		var starter: Dictionary = _card_db[_opening_growth_card]
+		var starter_key := str(starter["own_key"])
+		own_sum[starter_key] = float(own_sum[starter_key]) - float(starter["own_val"])
 	_apply_own(own_sum)
 	# v13：群/险 是常驻型 —— 组合完成的瞬间就生效一次（不等"每波"）
 	if str(first["combo_key"]) in ["count_flat", "coin_count", "crystal_count", "treasure_pct", "boss_pct", "devour_n", "killnum_pct"]:
@@ -6394,8 +6433,19 @@ func _apply_series_own(c: Dictionary) -> void:
 
 # ---------------- 系列卡触发器 ----------------
 func _series_register(c: Dictionary) -> void:
+	if _core == null:
+		return
+	# 风险卡：立即结算代价（无触发也算）
+	var risk: Dictionary = c.get("risk", {})
+	if not risk.is_empty():
+		if risk.has("self_hp_pct"):
+			var mx0 := maxf(1.0, float(_core.hero.get("hp_max", 1.0)))
+			var cur0 := float(_core.hero.get("hp", mx0))
+			_core.hero["hp"] = maxf(1.0, cur0 - mx0 * float(risk["self_hp_pct"]) / 100.0)
+		if risk.has("enemy_add_pct"):
+			_core.add_wave_extra_pct(float(risk["enemy_add_pct"]))
 	var trig := str(c.get("trigger", ""))
-	if trig == "" or _core == null:
+	if trig == "":
 		return
 	_series_trigs.append({
 		"kind": trig, "val": maxf(1.0, float(c.get("trigger_val", 1.0))),
@@ -6403,15 +6453,6 @@ func _series_register(c: Dictionary) -> void:
 		"cond": c.get("cond", {}), "fired": false,
 		"t": 0.0, "kills": 0, "wave": int(_core.wave),
 	})
-	# 风险卡：立即结算代价
-	var risk: Dictionary = c.get("risk", {})
-	if not risk.is_empty() and _core != null:
-		if risk.has("self_hp_pct"):
-			var mx := maxf(1.0, float(_core.hero.get("hp_max", 1.0)))
-			var cur := float(_core.hero.get("hp", mx))
-			_core.hero["hp"] = maxf(1.0, cur - mx * float(risk["self_hp_pct"]) / 100.0)
-		if risk.has("enemy_add_pct"):
-			_core.foe_mul *= 1.0 + float(risk["enemy_add_pct"]) / 100.0
 
 func _series_tick(dt: float) -> void:
 	if _series_trigs.is_empty() or _run_over or _core == null:
@@ -6712,6 +6753,14 @@ func _add_card(id: String) -> void:
 	_pool.erase(id)
 	_cards.append(id)
 	_acquired[id] = true
+	var opening_growth := (
+		_is_opening_lesson() and _opening_growth_card.is_empty() and _draw_paid
+		and _draw_paid_count == 1 and int(c.get("tier", -1)) == 0
+		and str(c.get("series", "")) in ["atk", "def", "hp", "mp"]
+	)
+	if opening_growth:
+		_opening_growth_card = id
+		_apply_series_own(c)
 	# 系列卡：入组即结算自身数值（不靠成套）
 	if str(c.get("series", "")).begins_with("ip_"):
 		_apply_series_own(c)
@@ -6721,13 +6770,14 @@ func _add_card(id: String) -> void:
 			var us := str(uid)
 			if _family_card_allowed(us) and not _acquired.has(us) and not _pool.has(us):
 				_pool.append(us)
-				var uc: Dictionary = _card_db[us]
-				_toast_card(str(uc["name"]), int(uc["quality"]), "已加入卡池")
+				if not opening_growth:
+					var uc: Dictionary = _card_db[us]
+					_toast_card(str(uc["name"]), int(uc["quality"]), "已加入卡池")
 	_check_sets()
 	var claimed_at := _cards.find(id)
 	_page = (claimed_at if claimed_at >= 0 else maxi(0, _cards.size() - 1)) / 5
 	_refresh_deck()
-	_toast_card(str(c["name"]), int(c["quality"]), "已入卡组")
+	_toast_card(str(c["name"]), int(c["quality"]), str(c["own_text"]) + " · 已生效" if opening_growth else "已入卡组")
 	_draw_paid = false
 	_show_draw(false)
 

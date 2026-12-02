@@ -63,7 +63,39 @@ func _run() -> void:
 		return
 	b.set_process(false)
 	b._core.set_process(false)
-	b._on_wave_clear(1)
+	var attack_before := float(b._core.attr_final("atk"))
+	var crystal_before := int(b._crystal)
+	var draw_cost := int(b._draw_cost())
+	b._draw_tile.pressed.emit()
+	var first_choices := {}
+	for card in b._draw_cards:
+		first_choices[card.data.get("series", "")] = card
+	if not b._draw_open or b._crystal != crystal_before - draw_cost or first_choices.size() != 3 or not first_choices.has_all(["atk", "def", "hp"]):
+		_fail("L1 first paid draw must offer three distinct growth choices at the normal price")
+		return
+	b._show_draw(false)
+	b._draw_tile.pressed.emit()
+	if b._crystal != crystal_before - draw_cost or b._draw_paid_count != 1:
+		_fail("reopening the first draw must preserve the offer and charge only once")
+		return
+	b._on_draw_pick(first_choices["atk"])
+	await create_timer(0.8).timeout
+	if b._draw_open or not is_equal_approx(float(b._core.attr_final("atk")), attack_before + 1.0):
+		_fail("selecting the L1 attack card must close the window and immediately grant +1 attack")
+		return
+	b._add_card("atk_0_1")
+	b._add_card("atk_0_2")
+	if not is_equal_approx(float(b._core.attr_final("atk")), attack_before + 3.0):
+		_fail("first card must not grant attack twice on synthesis")
+		return
+	if b._str_tile.visible:
+		_fail("L1 strengthening should wait for the first affordable purchase")
+		return
+	b._add_wen(b._str_cost())
+	b._tick_opening_hints()
+	if not b._str_tile.visible or not LS.tutorial_was_done("l1_soft_str"):
+		_fail("L1 strengthening and its optional hint must unlock before wave clear when affordable")
+		return
 	b._wen = 2000
 	b._str_tile.pressed.emit()
 	if b._str_lv != 1 or b._tut.visible or b._tutorial_paused:
@@ -74,8 +106,6 @@ func _run() -> void:
 	if b._str_lv != 10 or not b._str_layer.visible or b._tut.visible or b._tutorial_paused:
 		_fail("L1 tenth strengthening must offer the actual reward without a tutorial")
 		return
-	for i in 3:
-		b._add_card("atk_0_%d" % i)
 	if b._combined.is_empty() or b._merge_layers.is_empty():
 		_fail("L1 must play the real synthesis animation")
 		return
@@ -83,9 +113,9 @@ func _run() -> void:
 	if b._tut.visible or b._tutorial_paused or LS.tutorial_was_done("l1_tot"):
 		_fail("L1 synthesis must finish without a tutorial")
 		return
-	b._soft_hint(b._draw_tile, "花灵晶抽取本局卡牌", "l1_soft_draw")
+	b._soft_hint(b._draw_tile, "花灵晶抽取本局卡牌", "probe_draw_hint")
 	var draw_hint: Label = b._soft_hint_label
-	b._soft_hint(b._str_tile, "花文钱提升本局属性", "l1_soft_str")
+	b._soft_hint(b._str_tile, "花文钱提升本局属性", "probe_strength_hint")
 	if draw_hint == null or draw_hint.visible or b._soft_hint_label.get_parent() != b._lower_hud:
 		_fail("only one hint should be visible next to its bottom bar control")
 		return

@@ -69,7 +69,13 @@ $names += 'draw_price'
 $names += 'gesture_branches'
 if ($Only.Count -gt 0) { $names = $Only }
 $results = @()
+# 每个用例开始前清掉新增的跨局存档，避免用例之间互相污染（series.cfg / chapters.cfg）
+$auditUserDir = [IO.Path]::Combine($env:APPDATA, 'Godot', 'app_userdata', 'wuxia-audits', $RunId, 'wuxia-regression')
 foreach ($name in $names) {
+    foreach ($cfgFile in @('series.cfg', 'chapters.cfg')) {
+        $cfgPath = [IO.Path]::Combine($auditUserDir, $cfgFile)
+        if (Test-Path $cfgPath) { Remove-Item $cfgPath -Force -ErrorAction SilentlyContinue }
+    }
     $logFile = [IO.Path]::Combine($ResultRoot, "$name.log")
     if (Test-Path $logFile) { Remove-Item $logFile -Force }
     $previous = $ErrorActionPreference

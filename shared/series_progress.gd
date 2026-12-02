@@ -175,7 +175,8 @@ static func unlocked_cards(sid: String, multiplayer: bool = false) -> Array:
 		var cm: Dictionary = SD.SERIES_CARDS[cid_m]
 		if str(cm.get("series", "")) != sid:
 			continue
-		if not (bool(cm.get("no_slot", false)) or str(cm.get("trigger", "")) != ""):
+		var cm_risk: Dictionary = cm.get("risk", {})
+		if not (bool(cm.get("no_slot", false)) or str(cm.get("trigger", "")) != "" or not cm_risk.is_empty()):
 			continue
 		if bool(cm.get("mp_only", false)) and not multiplayer:
 			continue

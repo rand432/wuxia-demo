@@ -14,6 +14,7 @@ const SeriesProgress := preload("res://shared/series_progress.gd")
 const Audio := preload("res://shared/audio.gd")
 
 var _pop: Control = null
+var _cards_pop: Control = null
 
 func _ready() -> void:
 	GameState.ensure_loaded()
@@ -130,7 +131,54 @@ func _open_detail(sid: String) -> void:
 	var dstate := "已开启" if SeriesProgress.is_dark(sid) else "未开启"
 	UI.label(_pop, "明线状态：%s　暗线状态：%s　失败 %d/3" % [mstate, dstate, int(SeriesProgress.fails.get(sid, 0))],
 		Vector2(84, y + 76), Vector2(560, 26), 16, P.DIM)
+	UI.button(_pop, "卡表", Rect2(84, 930, 120, 40), 18, P.PAPER_HI, P.INK,
+		func() -> void: _open_cards(sid), P.GOLD, 1, 8)
 	UI.button(_pop, "×", Rect2(632, 128, 34, 30), 20, P.PAPER_HI, P.DIM, func() -> void: _close_detail(), P.LINE, 1, 8)
+
+func _open_cards(sid: String) -> void:
+	if _cards_pop != null:
+		return
+	var s: Dictionary = SeriesData.series(sid)
+	_cards_pop = Control.new()
+	_cards_pop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cards_pop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_cards_pop)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.02, 0.02, 0.62)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_close_cards())
+	_cards_pop.add_child(dim)
+	UI.panel(_cards_pop, Rect2(36, 120, 648, 1040), P.PAPER, 12, P.GOLD, 2)
+	UI.label(_cards_pop, "卡表 · " + str(s.get("name", sid)), Vector2(0, 136), Vector2(720, 42), 28, P.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var y := 196.0
+	var rows := 0
+	for cid_v in SeriesData.SERIES_CARDS.keys():
+		var c: Dictionary = SeriesData.SERIES_CARDS[cid_v]
+		if str(c.get("series", "")) != sid:
+			continue
+		if str(c.get("rarity", "")) == "hidden" and not (SeriesProgress.hidden.get(sid, []) as Array).has(str(c.get("name", ""))):
+			continue
+		if rows >= 22:
+			break
+		var e: Dictionary = SeriesData.card_entry(str(cid_v))
+		var tag := "普通"
+		if str(c.get("rarity", "")) == "hidden":
+			tag = "彩蛋"
+		elif str(c.get("rarity", "")) == "line_end":
+			tag = "炫彩"
+		UI.label(_cards_pop, str(c.get("name", "")), Vector2(64, y), Vector2(230, 28), 18, P.INK)
+		UI.label(_cards_pop, "[" + tag + "] " + str(e.get("own_text", "")), Vector2(300, y), Vector2(360, 28), 15, P.DIM)
+		y += 36.0
+		rows += 1
+	UI.button(_cards_pop, "×", Rect2(636, 128, 34, 30), 20, P.PAPER_HI, P.DIM, func() -> void: _close_cards(), P.LINE, 1, 8)
+
+func _close_cards() -> void:
+	if _cards_pop != null:
+		_cards_pop.queue_free()
+		_cards_pop = null
 
 func _close_detail() -> void:
 	if _pop != null:

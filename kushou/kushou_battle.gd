@@ -155,6 +155,7 @@ const SPAWN_GAP := 0.12
 const DENSE_SPAWN_GAP := 0.09
 var wave_stage_adjustment := 0
 var wave_extra := 0                 # v13：群系卡给每波定额的加成
+var wave_extra_pct := 0.0            # 系列风险卡：按基础定额百分比增加出怪数（不是强度）
 var extra_diff_mul := 1.0           # v13：险系卡带的全局难度倍率（乘血量与攻击）
 var _wave_quota := 8                # 这一波要刷几只普通怪
 var _wave_spawned := 0              # 已经刷了几只
@@ -5684,6 +5685,13 @@ func wave_alive(w: int, stop_after := 0, include_boss := true) -> int:
 func wave_spawn_complete() -> bool:
 	return _wave_spawned >= _wave_quota and _queued_coin_foes == 0 and _queued_crystal_foes == 0
 
+func add_wave_extra_pct(pct: float) -> void:
+	if pct <= 0.0:
+		return
+	wave_extra_pct += pct
+	var base := _wave_quota_for(wave)
+	_wave_quota += maxi(1, int(round(float(base) * pct / 100.0)))
+
 func set_wave_extra(value: int) -> void:
 	if value == wave_extra:
 		return
@@ -5725,7 +5733,9 @@ func _tick_wave_spawn(delta: float) -> void:
 
 # 换波时调用：重置定额与计数（新一波从头刷）
 func wave_reset_quota() -> void:
-	_wave_quota = maxi(0, _wave_quota_for(wave) + wave_stage_adjustment + wave_extra)
+	var base_q := _wave_quota_for(wave)
+	var pct_q := int(round(float(base_q) * wave_extra_pct / 100.0))
+	_wave_quota = maxi(0, base_q + wave_stage_adjustment + wave_extra + pct_q)
 	_wave_spawned = 0
 	_last_quota_wave = wave
 	_spawn_left = 0
