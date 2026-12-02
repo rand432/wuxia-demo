@@ -10,7 +10,7 @@ func _initialize() -> void:
 func _run() -> void:
 	GS.ensure_loaded()
 	LS.ensure_loaded()
-	LS.current_level = 5
+	LS.current_level = 4   # 九关版：第二组家传后必出炫彩的引导在第四关
 	for star in [0, 1]:
 		GS.stars["chenshi"] = star
 		var battle = Battle.instantiate()

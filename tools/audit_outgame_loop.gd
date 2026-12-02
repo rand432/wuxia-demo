@@ -38,19 +38,23 @@ func _run() -> void:
 	LS.ensure_loaded()
 	LS.current_level = 3
 	LS.max_unlocked = 10
-	# 1) 局外文钱能花：技能升级
-	GS.coins["wen"] = 1000
+	# 1) 局外银两能花：技能升级（银两与锻造共用钱包）
+	FD.load_game()
+	FD.silver = 1000
+	FD.save_game()
 	GS.skill_books["凡品"] = 1
 	var ok1: bool = GS.upgrade_skill("zhujue", "凡品", 200)
-	print("[1] upgrade=", ok1, " wen=", GS.coin("wen"), " lv=", int(GS.skill_lv.get("zhujue", 0)), " book=", int(GS.skill_books.get("凡品", 0)))
-	if not ok1 or GS.coin("wen") != 800 or int(GS.skill_lv.get("zhujue", 0)) != 1:
+	FD.load_game()
+	print("[1] upgrade=", ok1, " silver=", FD.silver, " lv=", int(GS.skill_lv.get("zhujue", 0)), " book=", int(GS.skill_books.get("凡品", 0)))
+	if not ok1 or int(FD.silver) != 800 or int(GS.skill_lv.get("zhujue", 0)) != 1:
 		_fail("skill upgrade did not spend/apply")
 		return
 	# 2) 角色进阶
 	GS.shards["zhujue"] = 120
 	var ok2: bool = GS.advance_role("zhujue", 0)
-	print("[2] advance=", ok2, " wen=", GS.coin("wen"), " stars=", int(GS.stars.get("zhujue", 0)), " shards=", int(GS.shards.get("zhujue", 0)))
-	if not ok2 or GS.coin("wen") != 300 or int(GS.stars.get("zhujue", 0)) != 1:
+	FD.load_game()
+	print("[2] advance=", ok2, " silver=", FD.silver, " stars=", int(GS.stars.get("zhujue", 0)), " shards=", int(GS.shards.get("zhujue", 0)))
+	if not ok2 or int(FD.silver) != 300 or int(GS.stars.get("zhujue", 0)) != 1:
 		_fail("role advance did not spend/apply")
 		return
 	# 3) 进阶后家传档位解锁

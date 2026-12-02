@@ -35,11 +35,12 @@ func _run() -> void:
 	levels.preview = {}
 	var game = load("res://shared/game_state.gd")
 	game._progress_loaded = true
-	for level in [7, 8]:
+	# 九关版：装备在第七关开放（原第八关），第六关之前不吃装备加成
+	for level in [6, 7]:
 		levels.current_level = level
 		var battle = load("res://kushou/battle_ui.tscn").instantiate()
 		root.add_child(battle)
-		assert(is_equal_approx(battle._core.attr_final("atk"), 24.0 if level == 8 else 12.0))
+		assert(is_equal_approx(battle._core.attr_final("atk"), 24.0 if level == 7 else 12.0))
 		battle.queue_free()
 		await process_frame
 	print("PASS: equipment attack/hp/armor/speed; character sheet matches; true damage unchanged")

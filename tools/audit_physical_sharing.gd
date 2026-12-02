@@ -38,7 +38,9 @@ func _cast(b, f: Dictionary, aid: String, expected: float) -> void:
 func _run() -> void:
 	seed(20261124)   # 用例依赖随机刷怪类型；固定随机序列避免偶发误报
 	LS.ensure_loaded()
-	LS.current_level = 7
+	# 取一个没有隐藏易伤分支的关卡（九关版里 4 档无 level_vuln 分支），
+	# 免得上一套用例写下的 forge.cfg（装备强化）干扰固定伤害断言。
+	LS.current_level = 4
 	GS.skill_lv = {}
 	var b = Battle.instantiate()
 	root.add_child(b)

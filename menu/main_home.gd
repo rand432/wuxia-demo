@@ -11,18 +11,17 @@ const Audio := preload("res://shared/audio.gd")
 const SaveFile := preload("res://shared/save_file.gd")
 const ForgeData := preload("res://shared/forge_data.gd")
 const ART_RECT := Rect2(80, 282, 560, 600)
-# 十关画卷：每关一幅，与战斗背景（kushou/battle_ui.gd 的 BgArt）场景对应
+# 九关画卷：每关一幅，与战斗背景（kushou/battle_ui.gd 的 BgArt）场景对应
 const STAGE_ART := [
 	preload("res://assets/art/ui/stage_1.png"),   # 1 村口小道
-	preload("res://assets/art/ui/stage_2.png"),   # 2 竹海幽径
-	preload("res://assets/art/ui/stage_3.png"),   # 3 雨中古渡
-	preload("res://assets/art/ui/stage_4.png"),   # 4 石窟藏锋
-	preload("res://assets/art/ui/stage_5.png"),   # 5 雪山绝顶
-	preload("res://assets/art/ui/stage_6.png"),   # 6 夜院回廊
-	preload("res://assets/art/ui/stage_7.png"),   # 7 断崖险关
-	preload("res://assets/art/ui/stage_8.png"),   # 8 地牢深处
-	preload("res://assets/art/ui/stage_9.png"),   # 9 旧村夜战
-	preload("res://assets/art/ui/stage_10.png"),  # 10 竹苑终局
+	preload("res://assets/art/ui/stage_3.png"),   # 2 雨中古渡（原第三关）
+	preload("res://assets/art/ui/stage_4.png"),   # 3 石窟藏锋
+	preload("res://assets/art/ui/stage_5.png"),   # 4 雪山绝顶
+	preload("res://assets/art/ui/stage_6.png"),   # 5 夜院回廊
+	preload("res://assets/art/ui/stage_7.png"),   # 6 断崖险关
+	preload("res://assets/art/ui/stage_8.png"),   # 7 地牢深处
+	preload("res://assets/art/ui/stage_9.png"),   # 8 旧村夜战
+	preload("res://assets/art/ui/stage_10.png"),  # 9 竹苑终局
 ]
 
 var _stage := 0
@@ -45,7 +44,7 @@ func _ready() -> void:
 	UI.app_bar(self, GameState.player_name, "玄品", _open_settings)
 	# 默认停在当前所在关（不超过已解锁）
 	LevelState.ensure_loaded()
-	_stage = clampi(LevelState.current_level - 1, 0, clampi(LevelState.max_unlocked, 1, 10) - 1)
+	_stage = clampi(LevelState.current_level - 1, 0, clampi(LevelState.max_unlocked, 1, LevelState.LEVELS.size()) - 1)
 	_build_head()
 	_build_tabs()
 	_build_stage_art()
@@ -64,7 +63,7 @@ func _build_head() -> void:
 func _change_stage(d: int) -> void:
 	if not UI.navigation_available(self): return
 	LevelState.ensure_loaded()
-	var n := clampi(LevelState.max_unlocked, 1, 10)
+	var n := clampi(LevelState.max_unlocked, 1, LevelState.LEVELS.size())
 	_stage = wrapi(_stage + d, 0, n)
 	Audio.sfx("ui_click", -8.0)
 	_refresh()
@@ -253,7 +252,7 @@ func _on_dock(key: String) -> void:
 
 func _refresh() -> void:
 	LevelState.ensure_loaded()
-	var n := clampi(LevelState.max_unlocked, 1, 10)
+	var n := clampi(LevelState.max_unlocked, 1, LevelState.LEVELS.size())
 	_stage = clampi(_stage, 0, n - 1)
 	LevelState.current_level = _stage + 1
 	var cfg: Dictionary = LevelState.config(_stage + 1)

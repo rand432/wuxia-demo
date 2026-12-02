@@ -129,7 +129,7 @@ func _flash_transitions() -> void:
 	await process_frame
 
 func _guardian_defeat() -> void:
-	LS.current_level = 10
+	LS.current_level = 9
 	var battle = Battle.instantiate()
 	root.add_child(battle)
 	await process_frame
@@ -197,7 +197,7 @@ func _guardian_defeat() -> void:
 	core._apply_dmg(foe, float(foe["hp"]) + 1.0, "真实")
 	core._kill_foe(foe)
 	battle._process(0.0)
-	assert(battle._run_over and not core.running and LS.first_clear.get("10") == true)
+	assert(battle._run_over and not core.running and LS.first_clear.get("9") == true)
 	assert(battle._result_layer.mouse_filter == Control.MOUSE_FILTER_STOP and battle._result_layer.get_child_count() == 0)
 	var rewards := _rewards(battle)
 	core.coin.emit(100)

@@ -3,6 +3,7 @@ const GS := preload("res://shared/game_state.gd")
 const LS := preload("res://shared/level_state.gd")
 const UI := preload("res://shared/ui_kit.gd")
 const Audio := preload("res://shared/audio.gd")
+const FD := preload("res://shared/forge_data.gd")
 const PAGES := [preload("res://menu/main_home.tscn"), preload("res://menu/character_home.tscn"), preload("res://menu/partner_home.tscn"), preload("res://menu/curio_home.tscn")]
 
 func _initialize() -> void:
@@ -40,13 +41,18 @@ func _run() -> void:
 	LS.current_level = 6
 	for i in PAGES.size():
 		GS.coins = {"wen": 12345, "yuanbao": 67, "silver": 89}
+		FD.load_game()
+		FD.silver = 12345
+		FD.save_game()
 		var page = PAGES[i].instantiate()
 		root.add_child(page)
 		var bar = null
 		for child in page.get_children():
 			if child is UI.BarChrome: bar = child
 		assert(bar != null and bar._coin_label.text == "12345" and bar._crystal_label.text == "67")
-		GS.add_coin("wen", -200)
+		FD.load_game()
+		FD.silver = 12145
+		FD.save_game()
 		GS.add_coin("yuanbao", 2)
 		await _frames()
 		assert(bar._coin_label.text == "12145" and bar._crystal_label.text == "69")
@@ -56,7 +62,8 @@ func _run() -> void:
 			page._show_skill_detail(0)
 			_button(page._pop, "升级").pressed.emit()
 			await _frames()
-			assert(GS.coin("wen") == 11945 and bar._coin_label.text == "11945")
+			FD.load_game()
+			assert(int(FD.silver) == 11945 and bar._coin_label.text == "11945")
 			page._close_pop()
 			await _frames()
 			if DisplayServer.get_name() == "headless":
@@ -70,7 +77,9 @@ func _run() -> void:
 			await create_timer(0.6).timeout
 			await RenderingServer.frame_post_draw
 			assert(root.get_texture().get_image().save_png("res://menu_wallet_%d.png" % i) == OK)
-		GS.coins["wen"] = 0
+		FD.load_game()
+		FD.silver = 0
+		FD.save_game()
 		GS.coins["yuanbao"] = 0
 		await _frames()
 		assert(bar._coin_label.text == "0" and bar._crystal_label.text == "0")

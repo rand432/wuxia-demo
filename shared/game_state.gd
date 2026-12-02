@@ -1,6 +1,7 @@
 extends Node
 
 const SaveFile := preload("res://shared/save_file.gd")
+const ForgeData := preload("res://shared/forge_data.gd")   # 局外银两钱包（与锻造共用）
 # 新流程最小状态：只保留货币/名号，不再加载旧卡池/装备/伙伴数据
 
 static var player_name := "少侠"
@@ -152,11 +153,28 @@ static func save_progress() -> Error:
 
 const ROLE_STAR_MAX := 5
 const ROLE_ADVANCE_SHARDS := 60
-const ROLE_ADVANCE_WEN := 500
+# 局外升级一律花「银两」（与锻造同一个钱包）；文钱是局内货币，出局清零
+const ROLE_ADVANCE_SILVER := 500
+
+static func silver_balance() -> int:
+	ForgeData.load_game()
+	return int(ForgeData.silver)
+
+static func _spend_silver(n: int) -> bool:
+	ForgeData.load_game()
+	if int(ForgeData.silver) < n:
+		return false
+	ForgeData.silver = int(ForgeData.silver) - n
+	return ForgeData.save_game() == OK
+
+static func _refund_silver(n: int) -> void:
+	ForgeData.load_game()
+	ForgeData.silver = int(ForgeData.silver) + n
+	ForgeData.save_game()
 
 static func can_advance_role(aid: String, initial_star: int = 0) -> bool:
 	ensure_loaded()
-	return int(stars.get(aid, initial_star)) < ROLE_STAR_MAX and int(shards.get(aid, 0)) >= ROLE_ADVANCE_SHARDS and coin("wen") >= ROLE_ADVANCE_WEN
+	return int(stars.get(aid, initial_star)) < ROLE_STAR_MAX and int(shards.get(aid, 0)) >= ROLE_ADVANCE_SHARDS and silver_balance() >= ROLE_ADVANCE_SILVER
 
 static func advance_role(aid: String, initial_star: int = 0) -> bool:
 	if not can_advance_role(aid, initial_star):
@@ -164,36 +182,40 @@ static func advance_role(aid: String, initial_star: int = 0) -> bool:
 	var had_star := stars.has(aid)
 	var previous_star := int(stars.get(aid, initial_star))
 	var previous_shards := int(shards.get(aid, 0))
-	var previous_wen := coin("wen")
 	shards[aid] = previous_shards - ROLE_ADVANCE_SHARDS
-	coins["wen"] = previous_wen - ROLE_ADVANCE_WEN
+	if not _spend_silver(ROLE_ADVANCE_SILVER):
+		shards[aid] = previous_shards
+		return false
 	stars[aid] = previous_star + 1
 	if save_progress() == OK:
 		return true
 	# 保存失败时恢复全部扣费，允许玩家重试。
 	shards[aid] = previous_shards
-	coins["wen"] = previous_wen
+	_refund_silver(ROLE_ADVANCE_SILVER)
 	if had_star:
 		stars[aid] = previous_star
 	else:
 		stars.erase(aid)
 	return false
 
-static func upgrade_skill(aid: String, quality: String, cost_wen: int = 200) -> bool:
+static func upgrade_skill(aid: String, quality: String, cost_silver: int = 200) -> bool:
 	ensure_loaded()
 	var books := int(skill_books.get(quality, 0))
-	var wen := coin("wen")
-	if cost_wen < 0 or books < 1 or wen < cost_wen:
+	if cost_silver < 0 or books < 1:
+		return false
+	if silver_balance() < cost_silver:
 		return false
 	var had_level := skill_lv.has(aid)
 	var previous_level := int(skill_lv.get(aid, 0))
 	skill_books[quality] = books - 1
-	coins["wen"] = wen - cost_wen
+	if not _spend_silver(cost_silver):
+		skill_books[quality] = books
+		return false
 	skill_lv[aid] = previous_level + 1
 	if save_progress() == OK:
 		return true
 	skill_books[quality] = books
-	coins["wen"] = wen
+	_refund_silver(cost_silver)
 	if had_level:
 		skill_lv[aid] = previous_level
 	else:

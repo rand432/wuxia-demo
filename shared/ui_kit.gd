@@ -211,6 +211,7 @@ static func dock(root: Control, active: String, on_pick: Callable) -> void:
 class BarChrome extends Control:
 	const P := preload("res://shared/ui_pal.gd")
 	const GS := preload("res://shared/game_state.gd")
+	const FD := preload("res://shared/forge_data.gd")
 	var _coin_label: Label
 	var _crystal_label: Label
 	var _last_coin := -1
@@ -222,11 +223,12 @@ class BarChrome extends Control:
 	func _process(_dt: float) -> void:
 		_refresh_currencies()
 	func _refresh_currencies() -> void:
-		var wen := GS.coin("wen")
+		# 顶栏第一格 = 银两（局外货币，与锻造共用钱包）；文钱只在局内用
+		var silver := int(FD.silver)
 		var crystal := GS.coin("yuanbao")
-		if is_instance_valid(_coin_label) and wen != _last_coin:
-			_last_coin = wen
-			_coin_label.text = str(wen)
+		if is_instance_valid(_coin_label) and silver != _last_coin:
+			_last_coin = silver
+			_coin_label.text = str(silver)
 		if is_instance_valid(_crystal_label) and crystal != _last_crystal:
 			_last_crystal = crystal
 			_crystal_label.text = str(crystal)
@@ -242,7 +244,7 @@ class BarChrome extends Control:
 			sb.border_color = Color(P.GOLD.r, P.GOLD.g, P.GOLD.b, 0.35)
 			sb.set_border_width_all(1)
 			draw_style_box(sb, Rect2(cx, 20, 140, 50))
-		# 文钱（圆）+ 灵晶（菱形）
+		# 银两（圆）+ 灵晶（菱形）
 		draw_circle(Vector2(288, 45), 13.0, Color(0.878, 0.690, 0.290))
 		draw_circle(Vector2(288, 45), 4.5, P.DARK)
 		draw_colored_polygon(PackedVector2Array([

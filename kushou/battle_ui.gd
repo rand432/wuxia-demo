@@ -709,15 +709,16 @@ class BgArt extends Control:
 	const FINAL_COURT := "res://assets/art/bg/bg_final_bamboo_court_v1.webp"
 	const ARENA_FIELD := Rect2(0, 132, 720, 1080)
 	const COURT_Y_OFFSET := 48.0
+	# 九关版：去掉原第二关（竹海）——新第二关 = 原第三关（雨中古渡）
 	const BG_LIST := [
 		"res://assets/art/bg/bg_village.jpg",
-		"res://assets/art/bg/bg_bamboo.jpg",
 		"res://assets/art/bg/bg_rain.jpg",
 		"res://assets/art/bg/bg_cave.jpg",
 		"res://assets/art/bg/bg_snow.jpg",
 		"res://assets/art/bg/bg_night_courtyard_v1.png",
 		"res://assets/art/bg/bg_cliff.jpg",
 		"res://assets/art/bg/bg_dungeon.jpg",
+		"res://assets/art/bg/bg_village.jpg",
 	]
 	var tex: Texture2D = null
 	var village_yard := false
@@ -730,9 +731,9 @@ class BgArt extends Control:
 	static func path_for(idx: int) -> String:
 		if idx == 0 and ResourceLoader.exists(VILLAGE_YARD):
 			return VILLAGE_YARD
-		if idx == 6 and ResourceLoader.exists(CLIFF_PASS):
+		if idx == 5 and ResourceLoader.exists(CLIFF_PASS):
 			return CLIFF_PASS
-		if idx == 9 and ResourceLoader.exists(FINAL_COURT):
+		if idx == 8 and ResourceLoader.exists(FINAL_COURT):
 			return FINAL_COURT
 		return BG_LIST[wrapi(idx, 0, BG_LIST.size())]
 	func setup(idx: int, path: String, art: Texture2D) -> void:
@@ -3780,8 +3781,12 @@ func _grant_first_clear(lv: int) -> void:
 	var r := LevelState.first_reward(lv)
 	if r.is_empty():
 		return
-	if r.has("wen"):
-		GameState.add_coin("wen", int(r["wen"]))
+	if r.has("silver"):
+		# 局外银两与锻造共用同一个钱包（文钱是局内货币，不进存档）
+		var FD0 := preload("res://shared/forge_data.gd")
+		FD0.load_game()
+		FD0.silver = int(FD0.silver) + int(r["silver"])
+		FD0.save_game()
 	if r.has("skill_book"):
 		var bk := str(r["skill_book"])
 		GameState.skill_books[bk] = int(GameState.skill_books.get(bk, 0)) + int(r.get("skill_book_n", 1))

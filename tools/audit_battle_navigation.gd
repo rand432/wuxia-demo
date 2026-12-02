@@ -82,7 +82,7 @@ func _run() -> void:
 	LS.ensure_loaded()
 	GS.ensure_loaded()
 	# 用显式 false 覆盖旧档中已有的未通关标记。
-	LS.first_clear["7"] = false
+	LS.first_clear["6"] = false
 	LS.save()
 	LS.max_unlocked = 10
 	LS.current_level = 6
@@ -140,29 +140,28 @@ func _run() -> void:
 	b._quit() # 旧退出确认不能绕过结果页的保存恢复检查。
 	assert(current_scene == b and b.is_inside_tree())
 	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveFile.JOURNAL)) == OK)
-	LS.current_level = 7
+	LS.current_level = 6
 	replay.pressed.emit()
 	home.pressed.emit()
 	replay.pressed.emit()
 	b = await _settle_replay()
 	_freeze_process(b)
-	assert(LS.current_level == 7 and not b._run_over and b._core.running)
+	assert(LS.current_level == 6 and not b._run_over and b._core.running)
 	# 首次写入还未开始就被旧日志挡住，修好后仍要保存这一局的胜利。
-	var reward := LS.first_reward(7)
-	var wen: int = GS.coins["wen"]
+	var reward := LS.first_reward(6)
 	Forge.load_game()
 	var previous_ores := Forge.ores
 	var previous_silver := Forge.silver
 	var previous_tokens := GS.equip_tokens
 	var previous_materials := GS.forge_mat
 	var previous_bag_size := Forge.bag.size()
-	assert(LS.first_clear["7"] == false)
+	assert(LS.first_clear["6"] == false)
 	var upgraded := {"name": "铁剑", "slot": "weapon", "quality": 2, "plus": 3}
 	Forge.equipped["weapon"] = upgraded
 	assert(Forge.save_game() == OK)
 	assert(journal.save(SaveFile.JOURNAL) == OK)
 	b._end_run(true)
-	assert(LS.first_clear["7"] == false and GS.coins["wen"] == wen and Forge.ores == previous_ores)
+	assert(LS.first_clear["6"] == false and Forge.silver == previous_silver and Forge.ores == previous_ores)
 	await process_frame
 	await process_frame
 	assert(not b._tut.visible and not b._tutorial_paused)
@@ -171,22 +170,22 @@ func _run() -> void:
 	home.pressed.emit()
 	replay.pressed.emit()
 	root.go_back_requested.emit()
-	assert(current_scene == b and LS.first_clear["7"] == false)
+	assert(current_scene == b and LS.first_clear["6"] == false)
 	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveFile.JOURNAL)) == OK)
 	root.go_back_requested.emit()
 	replay.pressed.emit()
 	home.pressed.emit()
-	assert(LS.first_clear["7"] and GS.coins["wen"] == wen + int(reward["wen"]))
-	assert(not LS.mark_first_clear(7))
+	assert(LS.first_clear["6"] and Forge.silver == previous_silver + int(reward["silver"]) + int(reward["forge_mat"]) * 10)
+	assert(not LS.mark_first_clear(6))
 	assert(GS.equip_tokens == previous_tokens + int(reward["equip"]))
 	assert(GS.forge_mat == previous_materials + int(reward["forge_mat"]))
 	assert(Forge.ores == previous_ores + int(reward["forge_mat"]))
-	assert(Forge.silver == previous_silver + int(reward["forge_mat"]) * 10)
+	assert(Forge.silver == previous_silver + int(reward["silver"]) + int(reward["forge_mat"]) * 10)
 	assert(Forge.equipped["weapon"] == upgraded and Forge.bag.size() == previous_bag_size + 1)
 	var levels := ConfigFile.new()
 	var progress := ConfigFile.new()
 	var forge := ConfigFile.new()
-	assert(levels.load(LS.SAVE_PATH) == OK and levels.get_value("levels", "first_clear")["7"])
+	assert(levels.load(LS.SAVE_PATH) == OK and levels.get_value("levels", "first_clear")["6"])
 	assert(progress.load(GS.PROGRESS_SAVE) == OK)
 	assert(progress.get_value("progress", "coins")["wen"] == GS.coins["wen"])
 	assert(progress.get_value("progress", "forge_mat") == GS.forge_mat)
@@ -210,14 +209,15 @@ func _audit_window_close_with_pending_reward() -> void:
 	LS.current_level = level
 	LS.save()
 	var b = await _new_battle()
-	var coins_before := int(GS.coins["wen"])
+	Forge.load_game()
+	var coins_before := int(Forge.silver)
 	var reward := LS.first_reward(level)
 	var journal_tmp := ProjectSettings.globalize_path(SaveFile.JOURNAL + ".tmp")
 	assert(DirAccess.make_dir_absolute(journal_tmp) == OK)
 	b._end_run(true)
 	assert(b._result_save_pending and b._result_layer._save_notice.visible)
 	assert(LS.first_clear[str(level)] and not FileAccess.file_exists(SaveFile.JOURNAL))
-	assert(int(GS.coins["wen"]) == coins_before + int(reward["wen"]))
+	assert(int(Forge.silver) == coins_before + int(reward["silver"]))
 	var disk := ConfigFile.new()
 	assert(disk.load(LS.SAVE_PATH) == OK and not disk.get_value("levels", "first_clear").has(str(level)))
 	root.close_requested.emit()
@@ -230,7 +230,8 @@ func _audit_window_close_with_pending_reward() -> void:
 	assert(disk.load(LS.SAVE_PATH) == OK and disk.get_value("levels", "first_clear")[str(level)])
 	assert(int(disk.get_value("levels", "max")) == level + 1)
 	assert(disk.load(GS.PROGRESS_SAVE) == OK)
-	assert(int(disk.get_value("progress", "coins")["wen"]) == coins_before + int(reward["wen"]))
+	var forge_disk := ConfigFile.new()
+	assert(forge_disk.load(Forge.SAVE_PATH) == OK and int(forge_disk.get_value("res", "silver")) == coins_before + int(reward["silver"]))
 	assert(not FileAccess.file_exists(SaveFile.JOURNAL))
 	print("PASS: close request protects a pending first clear and saves unlock and reward exactly once")
 
@@ -273,7 +274,8 @@ func _audit_real_input() -> void:
 	LS.first_clear = {}
 	LS.save()
 	var b4 = await _new_battle()
-	var coins_before := int(GS.coins["wen"])
+	Forge.load_game()
+	var coins_before := int(Forge.silver)
 	var journal := ConfigFile.new()
 	journal.set_value("transaction", "files", {})
 	assert(journal.save(SaveFile.JOURNAL) == OK)
@@ -284,7 +286,7 @@ func _audit_real_input() -> void:
 	await create_timer(0.25).timeout
 	assert(current_scene == b4 and b4.is_inside_tree())
 	assert(b4._result_layer._save_notice.visible)
-	assert(LS.max_unlocked == 6 and int(GS.coins["wen"]) == coins_before)
+	assert(LS.max_unlocked == 6 and int(Forge.silver) == coins_before)
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("res://battle_result_save_pending.png") == OK)
 	assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveFile.JOURNAL)) == OK)
@@ -292,7 +294,7 @@ func _audit_real_input() -> void:
 	await create_timer(0.4).timeout
 	assert(current_scene != b4 and current_scene.scene_file_path == "res://menu/main_home.tscn")
 	assert(LS.current_level == 6 and LS.max_unlocked == 7 and LS.first_clear.get("6", false))
-	assert(int(GS.coins["wen"]) == coins_before + int(LS.first_reward(6)["wen"]))
+	assert(int(Forge.silver) == coins_before + int(LS.first_reward(6)["silver"]))
 	var stage_page = current_scene
 	_click_control(stage_page._arrow_r)
 	assert(LS.current_level == 7)

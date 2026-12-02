@@ -70,11 +70,11 @@ const FIRST_REWARDS := {
 	2: {"preview": {"chal": 1}, "text": "下一关挑战：次数 +1"},
 	3: {"preview": {"exp_pct": 20}, "text": "下一关经验：经验获取 +20%"},
 	4: {"preview": {"forge": 20}, "text": "下一关黑市：锻造石 +20"},
-	5: {"wen": 300, "skill_book": "玄品", "skill_book_n": 2, "text": "文钱 +300 · 玄品技能书 ×2"},
-	6: {"wen": 1000, "equip": 4, "forge_mat": 100, "text": "四件凡品装备 + 文钱 +1000 · 锻造石 ×100"},
-	7: {"wen": 1500, "shards": {"zhujue":30,"chenshi":30,"liuqingqing":30,"qingluan":30,"xiaoqier":30,"gundilong":30,"mingzhu":30}, "text": "全员角色碎片 +30 · 文钱 +1500"},
-	8: {"wen": 1000, "curio_shards": 30, "shards": {"zhujue":45,"chenshi":45,"liuqingqing":45,"qingluan":45,"xiaoqier":45,"gundilong":45,"mingzhu":45}, "text": "全员角色碎片 +45 · 奇物碎片 +30 · 文钱 +1000"},
-	9: {"wen": 300, "new_cards": 1, "shards": {"zhujue":60,"chenshi":60,"liuqingqing":60,"qingluan":60,"xiaoqier":60,"gundilong":60,"mingzhu":60}, "text": "全员角色碎片 +60 · 新卡组解锁"},
+	5: {"silver": 300, "skill_book": "玄品", "skill_book_n": 2, "text": "银两 +300 · 玄品技能书 ×2"},
+	6: {"silver": 1000, "equip": 4, "forge_mat": 100, "text": "四件凡品装备 + 银两 +1000 · 锻造石 ×100"},
+	7: {"silver": 1500, "shards": {"zhujue":30,"chenshi":30,"liuqingqing":30,"qingluan":30,"xiaoqier":30,"gundilong":30,"mingzhu":30}, "text": "全员角色碎片 +30 · 银两 +1500"},
+	8: {"silver": 1000, "curio_shards": 30, "shards": {"zhujue":45,"chenshi":45,"liuqingqing":45,"qingluan":45,"xiaoqier":45,"gundilong":45,"mingzhu":45}, "text": "全员角色碎片 +45 · 奇物碎片 +30 · 银两 +1000"},
+	9: {"silver": 300, "new_cards": 1, "shards": {"zhujue":60,"chenshi":60,"liuqingqing":60,"qingluan":60,"xiaoqier":60,"gundilong":60,"mingzhu":60}, "text": "全员角色碎片 +60 · 新卡组解锁"},
 }
 
 # 请神六位：L4 开 2 位，之后每关 +1，L8 满 6；顺序按设计固定
@@ -218,12 +218,13 @@ static func card_allowed(id: String, level: int = -1) -> bool:
 	return tier <= 3
 
 static func first_reward(level: int = -1) -> Dictionary:
-	var lv := current_level if level < 0 else level
+	var lv := clampi(current_level if level < 0 else level, 1, LEVELS.size())
 	return FIRST_REWARDS.get(lv, {}) as Dictionary
 
 static func mark_first_clear(level: int = -1) -> bool:
 	ensure_loaded()
-	var lv := current_level if level < 0 else level
+	# 九关版：越界关卡号夹到最后一关，避免写出「只有一份文件」的事务快照（会被判为损坏）
+	var lv := clampi(current_level if level < 0 else level, 1, LEVELS.size())
 	var key := str(lv)
 	if bool(first_clear.get(key, false)):
 		return false

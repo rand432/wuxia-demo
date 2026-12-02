@@ -297,18 +297,18 @@ func _show_skill_detail(i: int) -> void:
 	var coin := UI.label(panel, "", Vector2(32, 317), Vector2(508, 32), 19, TEXT)
 	var book := UI.label(panel, "", Vector2(32, 364), Vector2(508, 32), 19, TEXT)
 	var refresh_cost := func() -> void:
-		var wen := GameState.coin("wen")
+		var silver := GameState.silver_balance()
 		var stock := int(GameState.skill_books.get(book_grade, 0))
-		coin.text = "文钱 %d / %d" % [wen, cost]
+		coin.text = "银两 %d / %d" % [silver, cost]
 		book.text = "%s技能书 %d / 1" % [book_grade, stock]
-		coin.add_theme_color_override("font_color", GOLD if wen < cost else TEXT)
+		coin.add_theme_color_override("font_color", GOLD if silver < cost else TEXT)
 		book.add_theme_color_override("font_color", GOLD if stock < 1 else TEXT)
 	refresh_cost.call()
 	var up := _action(panel, "升级", Rect2(32, 459, 508, 58), Callable())
 	up.pressed.connect(func() -> void:
 		if not _popup_current(popup) or up.disabled:
 			return
-		if int(GameState.skill_books.get(book_grade, 0)) < 1 or GameState.coin("wen") < cost:
+		if int(GameState.skill_books.get(book_grade, 0)) < 1 or GameState.silver_balance() < cost:
 			refresh_cost.call()
 			up.text = "升级 · 材料不足"
 			return
@@ -352,13 +352,13 @@ func _show_advance() -> void:
 		_build_tier(panel, tiers[i], i, star)
 	var footer := UI.panel(panel, Rect2(14, 872, 616, 169), INSET, 10, FRAME, 1)
 	var shard := int(GameState.shards.get(aid, 0))
-	var wen := GameState.coin("wen")
+	var silver := GameState.silver_balance()
 	var full := star >= GameState.ROLE_STAR_MAX
 	if not full:
 		UI.label(footer, "碎片 %d / %d" % [shard, GameState.ROLE_ADVANCE_SHARDS],
 			Vector2(20, 23), Vector2(270, 33), 21, GOLD if shard < GameState.ROLE_ADVANCE_SHARDS else TEXT)
-		UI.label(footer, "文钱 %d / %d" % [wen, GameState.ROLE_ADVANCE_WEN],
-			Vector2(306, 23), Vector2(290, 33), 21, GOLD if wen < GameState.ROLE_ADVANCE_WEN else TEXT,
+		UI.label(footer, "银两 %d / %d" % [silver, GameState.ROLE_ADVANCE_SILVER],
+			Vector2(306, 23), Vector2(290, 33), 21, GOLD if silver < GameState.ROLE_ADVANCE_SILVER else TEXT,
 			HORIZONTAL_ALIGNMENT_RIGHT)
 	var action_rect := Rect2(20, 55 if full else 83, 576, 59)
 	var up := _action(footer, "已满星" if full else "进阶", action_rect, Callable())
