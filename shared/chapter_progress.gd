@@ -6,8 +6,7 @@ extends RefCounted
 # ============================================================
 const SaveFile := preload("res://shared/save_file.gd")
 const LS := preload("res://shared/level_state.gd")
-const SAVE_PATH := "user://chapters.cfg"
-const SCHEMA := {"chapters": {"cleared": {"type": TYPE_DICTIONARY, "values": TYPE_FLOAT}}}
+const SAVE_PATH := SaveFile.CHAPTER_PATH
 
 static var cleared := {}
 static var _loaded := false
@@ -16,12 +15,15 @@ static func ensure_loaded() -> Error:
 	if _loaded:
 		return OK
 	var cfg := ConfigFile.new()
-	var err := SaveFile.read(cfg, SAVE_PATH, SCHEMA)
+	var err := SaveFile.read(cfg, SAVE_PATH, SaveFile.CHAPTER_SCHEMA)
 	if err != OK and err != ERR_FILE_NOT_FOUND:
 		return err
 	cleared = cfg.get_value("chapters", "cleared", {}) as Dictionary
 	_loaded = true
 	return OK
+
+static func invalidate_cache() -> void:
+	_loaded = false
 
 static func reset() -> void:
 	cleared = {}
@@ -42,14 +44,19 @@ static func mark_clear(ci: int, lvl: int) -> Error:
 	var level := clampi(lvl, 0, 10)
 	if level <= cleared_count(ci):
 		return OK
-	var next := cleared.duplicate()
-	next[ci] = level
-	var cfg := ConfigFile.new()
-	cfg.set_value("chapters", "cleared", next)
+	var cfg := snapshot_after_clear(ci, level)
 	err = SaveFile.write(cfg, SAVE_PATH, true)
 	if err == OK:
-		cleared = next
+		cleared = cfg.get_value("chapters", "cleared")
 	return err
+
+# 调用方先读取档案，再把章进度与通关奖励一同交给奖励事务。
+static func snapshot_after_clear(ci: int, lvl: int) -> ConfigFile:
+	var next := cleared.duplicate()
+	next[ci] = maxi(cleared_count(ci), clampi(lvl, 0, 10))
+	var cfg := ConfigFile.new()
+	cfg.set_value("chapters", "cleared", next)
+	return cfg
 
 # 章节解锁：第 1 章常开；第 2 章起需要裂缝开启；之后需要上一章 10/10
 static func chapter_unlocked(ci: int) -> bool:

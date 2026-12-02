@@ -19,11 +19,14 @@ const DIM := Color(0.42, 0.38, 0.32)
 var on_presented: Callable = Callable()
 var _save_blocked := false
 var _save_notice: Label
+var _chapter_reward_label: Label
 
 func set_save_blocked(blocked: bool) -> void:
 	_save_blocked = blocked
 	if is_instance_valid(_save_notice):
 		_save_notice.visible = blocked
+	if is_instance_valid(_chapter_reward_label):
+		_chapter_reward_label.visible = not blocked
 
 class CoverRect extends Control:
 	# 按比例裁切填满（全屏 CG 用）
@@ -120,13 +123,20 @@ func present(p: Dictionary) -> void:
 		_lbl(str(r[0]), Vector2(56, y), Vector2(150, 30), 20, DIM, holder)
 		_lbl(str(r[1]), Vector2(210, y), Vector2(276, 30), 22, INK, holder, HORIZONTAL_ALIGNMENT_RIGHT)
 		y += 37.0
-	_save_notice = _lbl("保存未完成 · 请检查存储空间和权限", Vector2(48, 346), Vector2(444, 30),
+	_save_notice = _lbl("保存未完成 · 可再次点击下方按钮重试", Vector2(48, 346), Vector2(444, 30),
 		19, Color(0.62, 0.20, 0.14), holder, HORIZONTAL_ALIGNMENT_CENTER)
 	var notice_paper := StyleBoxFlat.new()
 	notice_paper.bg_color = Color(0.972, 0.948, 0.896, 0.97)
 	notice_paper.set_corner_radius_all(5)
 	_save_notice.add_theme_stylebox_override("normal", notice_paper)
 	_save_notice.visible = _save_blocked
+	var rewards: Dictionary = p.get("chapter_rewards", {})
+	if not rewards.is_empty():
+		_chapter_reward_label = _lbl("主角碎片 +%d  锻造石 +%d  奇物碎片 +%d  银两 +%d" %
+			[rewards["shards"], rewards["forge_mat"], rewards["curio_shards"], rewards["silver"]],
+			Vector2(48, 346), Vector2(444, 30), 16, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
+		_chapter_reward_label.add_theme_stylebox_override("normal", notice_paper)
+		_chapter_reward_label.visible = not _save_blocked
 	_btn("再来一局", Rect2(30, 380, 210, 64), 24, Color(0.86, 0.66, 0.24), Color(0.14, 0.11, 0.08),
 		func() -> void: replay_pressed.emit(), holder)
 	_btn("回主界面", Rect2(300, 380, 210, 64), 24, Color(0.93, 0.89, 0.80), INK,

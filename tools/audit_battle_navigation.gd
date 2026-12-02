@@ -158,6 +158,11 @@ func _run() -> void:
 	assert(LS.first_clear["6"] == false)
 	var upgraded := {"name": "铁剑", "slot": "weapon", "quality": 2, "plus": 3}
 	Forge.equipped["weapon"] = upgraded
+	var previously_equipped := {}
+	for slot in Forge.SLOT_KEYS:
+		var item: Dictionary = Forge.equipped.get(slot, {})
+		if not item.is_empty():
+			previously_equipped[slot] = item.duplicate(true)
 	assert(Forge.save_game() == OK)
 	assert(journal.save(SaveFile.JOURNAL) == OK)
 	b._end_run(true)
@@ -181,7 +186,9 @@ func _run() -> void:
 	assert(GS.forge_mat == previous_materials + int(reward["forge_mat"]))
 	assert(Forge.ores == previous_ores + int(reward["forge_mat"]))
 	assert(Forge.silver == previous_silver + int(reward["silver"]) + int(reward["forge_mat"]) * 10)
-	assert(Forge.equipped["weapon"] == upgraded and Forge.bag.size() == previous_bag_size + 1)
+	for slot in previously_equipped:
+		assert(Forge.equipped[slot] == previously_equipped[slot])
+	assert(Forge.bag.size() == previous_bag_size + previously_equipped.size())
 	var levels := ConfigFile.new()
 	var progress := ConfigFile.new()
 	var forge := ConfigFile.new()

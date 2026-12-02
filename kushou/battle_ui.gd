@@ -19,6 +19,7 @@ const AncestorData := preload("res://kushou/ancestor_data.gd")
 const SeriesData := preload("res://shared/series_data.gd")
 const SeriesProgress := preload("res://shared/series_progress.gd")
 const ChapterProgress := preload("res://shared/chapter_progress.gd")
+const ChapterLevels := preload("res://shared/chapter_levels.gd")
 const AttackFx := preload("res://kushou/attack_fx.gd")
 const HazardTelegraph := preload("res://kushou/hazard_telegraph.gd")
 const BlackMarket := preload("res://kushou/black_market.gd")
@@ -424,11 +425,16 @@ func _entry_enemy_frame_ids() -> Array:
 
 func _entry_named_foes() -> Array[String]:
 	var names: Array[String] = []
-	for entry in BattleCore.boss_tier_entries(LevelState.boss_tier()):
+	for entry in BattleCore.boss_tier_entries(_ending_boss_tier()):
 		names.append(str(entry["name"]))
 	if LevelState.show_button("challenge"):
 		names.append_array(BattleCore.CHAL_FOE_NAME)
 	return names
+
+func _ending_boss_tier() -> int:
+	if LevelState.chapter_run > 1:
+		return ChapterLevels.boss_tier_for_chapter(LevelState.chapter_run)
+	return LevelState.boss_tier()
 
 func _entry_enemy_art_keys() -> Array[String]:
 	var keys: Array[String] = []
@@ -544,7 +550,9 @@ func _ready() -> void:
 	add_child(fade)
 	var twf := create_tween()
 	twf.tween_property(fade, "color:a", 0.0, 0.45)
-	twf.tween_callback(func() -> void: fade.queue_free())
+	twf.tween_callback(func() -> void:
+		fade.queue_free()
+		_play_series_entry())
 	var _el_ready := Time.get_ticks_usec() - _t_ready
 	if _el_ready > 50000:
 		print("[SLOW] battle_ui ready ", _el_ready / 1000.0, " ms")
@@ -1209,9 +1217,8 @@ func _build_field() -> void:
 	_core = BattleCore.new()
 	# 正式章节：敌人数值系数（第 2 章起）
 	if LevelState.chapter_run > 1:
-		var cl := preload("res://shared/chapter_levels.gd")
-		_core.chapter_hp_mul = cl.foe_hp_mul(LevelState.chapter_run, LevelState.chapter_level)
-		_core.chapter_atk_mul = cl.foe_atk_mul(LevelState.chapter_run, LevelState.chapter_level)
+		_core.chapter_hp_mul = ChapterLevels.foe_hp_mul(LevelState.chapter_run, LevelState.chapter_level)
+		_core.chapter_atk_mul = ChapterLevels.foe_atk_mul(LevelState.chapter_run, LevelState.chapter_level)
 	_core.position = FIELD_POS
 	_core.size = field_clip.size
 	_core.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -2714,13 +2721,34 @@ func _inject_series_cards() -> void:
 				continue
 			_card_db[cid] = e
 			_pool.append(cid)
-		if SeriesProgress.mark_seen(sid):
+
+func _play_series_entry() -> void:
+	if _no_ui or _run_over or not SeriesProgress.crack_open:
+		return
+	if not SeriesProgress.crack_shown:
+		SeriesProgress.mark_crack_shown()
+		_play_beat("时空裂缝", "不属于此界的碎片，落了下来", "crack")
+		_crack_beat_seq = _beat_seq
+		return
+	var chapter_index := LevelState.chapter_run - 1
+	var preferred := ""
+	if chapter_index > 0 and chapter_index < LevelState.CHAPTERS.size():
+		preferred = str(LevelState.CHAPTERS[chapter_index].get("series", ""))
+	var ids := SeriesData.series_ids().duplicate()
+	if preferred != "":
+		ids.erase(preferred)
+		ids.push_front(preferred)
+	for sid_v in ids:
+		var sid := str(sid_v)
+		if SeriesProgress.is_unlocked(sid) and SeriesProgress.mark_seen(sid):
 			var s: Dictionary = SeriesData.series(sid)
 			_play_beat("系列激活", str(s.get("name", sid)) + " · " + str(s.get("cover_age", "")), "unlock", sid)
+			return
 
 # 名场面演出：全屏暗角 + 章名卡（不暂停战斗；点击可跳过；2.2 秒自动收）
 var _beat_layer: Control = null
 var _beat_seq := 0
+var _crack_beat_seq := -1
 
 func _play_beat(title: String, sub: String, kind: String, sid := "", voice_id := "") -> void:
 	if _no_ui or _run_over:
@@ -2798,9 +2826,7 @@ func _play_beat(title: String, sub: String, kind: String, sid := "", voice_id :=
 			ap.volume_db = -3.0
 			add_child(ap)
 			ap.play()
-			ap.finished.connect(func() -> void:
-				if is_instance_valid(ap):
-					ap.queue_free())
+			ap.finished.connect(ap.queue_free)
 			return
 	match kind:
 		"crack":
@@ -2846,20 +2872,21 @@ func _play_video_beat(path: String) -> void:
 	v.z_index = 75
 	add_child(v)
 	v.play()
-	v.finished.connect(func() -> void:
-		if is_instance_valid(v):
-			v.queue_free())
-	var t := get_tree().create_timer(6.5)
-	t.timeout.connect(func() -> void:
-		if is_instance_valid(v):
-			v.queue_free())
+	v.finished.connect(v.queue_free)
+	var timeout := v.create_tween()
+	timeout.tween_interval(6.5)
+	timeout.tween_callback(v.queue_free)
 
 func _beat_close(seq: int) -> void:
 	if seq != _beat_seq:
 		return
 	if _beat_layer != null and is_instance_valid(_beat_layer):
+		_beat_layer.hide()
 		_beat_layer.queue_free()
 	_beat_layer = null
+	if seq == _crack_beat_seq:
+		_crack_beat_seq = -1
+		_play_series_entry()
 # 时空裂缝：本局击杀累计到已激活系列（不即时写盘，局末统一落盘）
 func _note_series_kills(n: int) -> void:
 	if n <= 0 or not SeriesProgress.crack_open:
@@ -3453,7 +3480,7 @@ func _schedule_tick(dt: float) -> void:
 				_boss_spawned = true
 				_refresh_str_tile()
 				print("[SCHED] boss wave=%d normal_alive=%d live=%d" % [w, normal_alive, _core.live_foes()])
-				_core.start_boss(LevelState.boss_tier(), "", _boss_hp_reference_attack)
+				_core.start_boss(_ending_boss_tier(), "", _boss_hp_reference_attack)
 		# 首领登场后拿到增怪卡，仍需等新增的末波定额投放并击败。
 		if _boss_spawned and not _core.boss_alive and _core.wave_spawn_complete() and _core.wave_alive(w, 1) == 0:
 			if not _wave_settled.has(w):
@@ -3900,18 +3927,22 @@ var _result_layer: ResultView = null
 var _fallen_guardian: TokenActor
 var _unrecorded_clear_level := 0
 var _unrecorded_chapter_clear := Vector2i.ZERO
+var _chapter_reward_staged := false
+var _chapter_rewards := {}
 var _result_save_pending := false
 
 func _save_result() -> Error:
-	if _unrecorded_chapter_clear.x > 1:
-		var chapter_err := ChapterProgress.mark_clear(_unrecorded_chapter_clear.x, _unrecorded_chapter_clear.y)
-		if chapter_err == OK:
-			_unrecorded_chapter_clear = Vector2i.ZERO
-		return chapter_err
 	var SaveFile := preload("res://shared/save_file.gd")
 	var err := SaveFile.recover()
-	if err != OK or _unrecorded_clear_level == 0:
+	if err != OK:
 		return err
+	if _chapter_reward_staged:
+		ChapterProgress.invalidate_cache()
+		_chapter_reward_staged = false
+	if _unrecorded_chapter_clear.x > 1:
+		return _save_chapter_result()
+	if _unrecorded_clear_level == 0:
+		return OK
 	var lv := _unrecorded_clear_level
 	LevelState.ensure_loaded()
 	GameState.ensure_loaded()
@@ -3926,6 +3957,36 @@ func _save_result() -> Error:
 	# 提交失败时已有待恢复快照，重试只重放快照，不能再发奖励。
 	_unrecorded_clear_level = 0
 	return SaveFile.commit()
+
+func _save_chapter_result() -> Error:
+	const SaveFile := preload("res://shared/save_file.gd")
+	const ForgeData := preload("res://shared/forge_data.gd")
+	var err := ChapterProgress.ensure_loaded()
+	if err != OK:
+		return err
+	GameState.ensure_loaded()
+	ForgeData.load_game()
+	err = SaveFile.begin()
+	if err != OK:
+		return err
+	var chapter := _unrecorded_chapter_clear
+	var snapshot := ChapterProgress.snapshot_after_clear(chapter.x, chapter.y)
+	SaveFile.write(snapshot, ChapterProgress.SAVE_PATH)
+	GameState.shards["zhujue"] = int(GameState.shards.get("zhujue", 0)) + int(_chapter_rewards["shards"])
+	GameState.curio_shards += int(_chapter_rewards["curio_shards"])
+	GameState.forge_mat += int(_chapter_rewards["forge_mat"])
+	ForgeData.ores += int(_chapter_rewards["forge_mat"])
+	ForgeData.silver += int(_chapter_rewards["silver"])
+	GameState.save_progress()
+	ForgeData.save_game()
+	# 提交出错后重放同一份奖励快照，不能重新累加材料。
+	_unrecorded_chapter_clear = Vector2i.ZERO
+	_chapter_reward_staged = true
+	err = SaveFile.commit()
+	if err == OK:
+		ChapterProgress.invalidate_cache()
+		_chapter_reward_staged = false
+	return err
 
 func _clear_merge_fx() -> void:
 	for l in _merge_layers:
@@ -3949,6 +4010,7 @@ func _end_run(win: bool) -> void:
 	if win:
 		if LevelState.chapter_run > 1:
 			_unrecorded_chapter_clear = Vector2i(LevelState.chapter_run, LevelState.chapter_level)
+			_chapter_rewards = ChapterLevels.clear_rewards(LevelState.chapter_run, LevelState.chapter_level)
 		else:
 			_unrecorded_clear_level = LevelState.current_level
 		_result_save_pending = _save_result() != OK
@@ -3957,6 +4019,7 @@ func _end_run(win: bool) -> void:
 			print("[RUN] lv=", LevelState.current_level, " wave=", _max_wave, " kills=", _kills,
 				" wen=", _wen, " crystal=", _crystal)
 	_run_over = true
+	_beat_close(_beat_seq)
 	_hide_soft_hint()
 	_clear_invocation_portrait()
 	_clear_lamp_field()
@@ -4018,6 +4081,7 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 		"bonds": _bonds.size(),
 		"bonds_done": _bonds_done,
 		"run_time": _run_time,
+		"chapter_rewards": _chapter_rewards,
 	}
 	if reveal_delay > 0.0:
 		var reveal := create_tween().bind_node(view)
@@ -5855,9 +5919,6 @@ func _init_cards() -> void:
 	SeriesProgress.ensure_first_line()
 	if SeriesProgress.crack_open:
 		_inject_series_cards()
-		if not SeriesProgress.crack_shown:
-			SeriesProgress.mark_crack_shown()
-			_play_beat("时空裂缝", "不属于此界的碎片，落了下来", "crack")
 	_cards.clear()
 	_acquired.clear()
 	_combined.clear()

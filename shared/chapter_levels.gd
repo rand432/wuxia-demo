@@ -48,12 +48,14 @@ static func is_boss(level: int) -> bool:
 static func boss_tier(level: int) -> int:
 	if level <= TUTORIAL_LEVELS:
 		return LS.boss_tier(level)
-	var ci := chapter_index(level)
+	return boss_tier_for_chapter(chapter_index(level))
+
+static func boss_tier_for_chapter(ci: int) -> int:
 	if ci <= 3:
 		return 1
 	if ci <= 6:
 		return 2
-	if ci <= 9:
+	if ci <= 10:
 		return 3
 	return 4
 
@@ -86,3 +88,13 @@ static func material_mul(level: int) -> float:
 	elif is_boss(level):
 		base *= 3.0
 	return base
+
+static func clear_rewards(ci: int, lvl: int) -> Dictionary:
+	var level := TUTORIAL_LEVELS + (ci - 2) * CHAPTER_LEVELS + lvl
+	var mul := material_mul(level)
+	return {
+		"shards": roundi(2.0 * mul),
+		"forge_mat": roundi(2.0 * mul),
+		"curio_shards": roundi(mul),
+		"silver": roundi(50.0 * mul),
+	}

@@ -1,6 +1,8 @@
 extends RefCounted
 const JOURNAL := "user://reward_pending.cfg"
+const CHAPTER_PATH := "user://chapters.cfg"
 const COUNTERS := {"type": TYPE_DICTIONARY, "values": TYPE_FLOAT}
+const CHAPTER_SCHEMA := {"chapters": {"cleared": COUNTERS}}
 const ITEM_SCHEMA := {"type": TYPE_DICTIONARY, "fields": {"name": TYPE_STRING, "slot": TYPE_STRING, "quality": TYPE_FLOAT, "plus": TYPE_FLOAT, "trait": TYPE_STRING}}
 const FORGE_STATE_FIELDS := {"crack": TYPE_FLOAT, "gauge": TYPE_FLOAT, "trance": TYPE_FLOAT, "protect": TYPE_FLOAT, "oil": TYPE_FLOAT, "last": TYPE_STRING}
 const FORGE_STATE_SCHEMA := {"type": TYPE_DICTIONARY, "fields": {
@@ -27,6 +29,7 @@ const REWARD_SCHEMAS := {
 	"user://level_state.cfg": LEVEL_SCHEMA,
 	"user://progress.cfg": PROGRESS_SCHEMA,
 	"user://forge.cfg": FORGE_SCHEMA,
+	CHAPTER_PATH: CHAPTER_SCHEMA,
 }
 static var _read_failures: Dictionary = {}
 static var _batch := false
@@ -105,8 +108,14 @@ static func recover() -> Error:
 	if not journal.has_section_key("transaction", key):
 		return ERR_FILE_CORRUPT
 	var files = journal.get_value("transaction", key)
-	# 首通和锻造预习都至少同时写关卡记录与一份奖励存档。
-	if not files is Dictionary or files.size() < 2 or not files.has("user://level_state.cfg"):
+	if not files is Dictionary:
+		return ERR_FILE_CORRUPT
+	# 章节奖励仅接受独立进度、玩家材料和锻造钱包三份带校验的快照。
+	# 旧首通和锻造预习继续接受原有结构。
+	if files.has(CHAPTER_PATH):
+		if not checksummed or files.size() != 3 or not files.has_all(["user://progress.cfg", "user://forge.cfg"]):
+			return ERR_FILE_CORRUPT
+	elif files.size() < 2 or not files.has("user://level_state.cfg"):
 		return ERR_FILE_CORRUPT
 	if checksummed:
 		if not journal.has_section_key("transaction", "sha256"):
