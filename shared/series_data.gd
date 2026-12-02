@@ -282,6 +282,18 @@ static func chapters(id: String) -> Array:
 # 生成 battle_ui 卡表可用的条目（系列卡形状与普通卡一致）
 const CARD_QUALITY := 4
 
+# 卡面：assets/series/<线id>/art/<卡id>.png|jpg（有就用，没有留空走默认卡框）
+static func card_art(id: String) -> String:
+	var c := card(id)
+	if c.is_empty():
+		return ""
+	var sid := str(c.get("series", ""))
+	var base := "res://assets/series/%s/art/%s" % [sid, id]
+	for ext in [".png", ".jpg"]:
+		if ResourceLoader.exists(base + ext):
+			return base + ext
+	return ""
+
 static func card_entry(id: String) -> Dictionary:
 	var c := card(id)
 	if c.is_empty():
@@ -294,7 +306,7 @@ static func card_entry(id: String) -> Dictionary:
 		"tier": -1, "idx": 0, "own_key": "", "own_val": 0,
 		"own_text": "系列卡", "set_id": "", "set_size": 0,
 		"combo_name": "", "combo_text": "", "trigger": "",
-		"combo_key": "", "combo_val": 0, "entry": true, "unlock_ids": [], "art": "",
+		"combo_key": "", "combo_val": 0, "entry": true, "unlock_ids": [], "art": card_art(id),
 		"rarity": str(c.get("rarity", "normal")), "mp_only": bool(c.get("mp_only", false)),
 	}
 

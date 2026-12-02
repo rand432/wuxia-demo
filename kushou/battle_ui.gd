@@ -2800,21 +2800,22 @@ func _play_beat(title: String, sub: String, kind: String, sid := "", voice_id :=
 			Aud.sfx("ult_ready", -3.0)
 			Aud.sfx("coin", -8.0)
 
-# 素材路径解析（缺失返回空串 → 调用方回退程序音效）
+# 素材路径解析（.mp3 / .ogg 都认；缺失返回空串 → 调用方回退程序音效）
 func _series_sound(sid: String, voice_id: String, kind: String) -> String:
+	var cands: Array[String] = []
 	if sid != "":
 		if voice_id != "":
-			var v := SeriesData.voice_path(sid, voice_id)
-			if ResourceLoader.exists(v):
-				return v
+			cands.append(SeriesData.voice_path(sid, voice_id))
 		if kind == "unlock":
-			var b := SeriesData.bgm_path(sid)
-			if ResourceLoader.exists(b):
-				return b
+			cands.append(SeriesData.bgm_path(sid))
 	if kind == "crack":
-		var c := SeriesData.cracks_path()
-		if ResourceLoader.exists(c):
-			return c
+		cands.append(SeriesData.cracks_path())
+	for p in cands:
+		if ResourceLoader.exists(p):
+			return p
+		var alt := p.get_basename() + (".ogg" if p.ends_with(".mp3") else ".mp3")
+		if ResourceLoader.exists(alt):
+			return alt
 	return ""
 
 func _beat_close(seq: int) -> void:
