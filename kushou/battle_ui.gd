@@ -593,6 +593,9 @@ func _layout_portrait_window() -> void:
 		_lower_hud.position.y = margin
 	_battle_background.portrait_margin = margin
 	_battle_background.queue_redraw()
+	if is_instance_valid(_beat_video_overlay):
+		_beat_video_overlay.offset_top = -margin
+		_beat_video_overlay.offset_bottom = margin
 	if is_instance_valid(_tut) and _tut.visible:
 		_tut.reposition()
 
@@ -2755,17 +2758,18 @@ func _play_series_entry() -> void:
 
 # 名场面演出：全屏暗角 + 章名卡（不暂停战斗；点击可跳过；2.2 秒自动收）
 var _beat_layer: Control = null
+var _beat_video: VideoStreamPlayer
+var _beat_video_overlay: ColorRect
 var _beat_seq := 0
 var _crack_beat_seq := -1
 
 func _play_beat(title: String, sub: String, kind: String, sid := "", voice_id := "") -> void:
-	if _no_ui or _run_over:
+	if _no_ui or _run_over or is_instance_valid(_beat_video):
 		return
 	# 彩蛋视频优先：assets/series/<线id>/video/<卡id>.ogv
 	if kind == "hidden" and sid != "" and voice_id != "":
 		var vp := _series_video(sid, voice_id)
-		if vp != "":
-			_play_video_beat(vp)
+		if vp != "" and _play_video_beat(vp):
 			return
 	_beat_seq += 1
 	var seq := _beat_seq
@@ -2868,22 +2872,68 @@ func _series_video(sid: String, vid: String) -> String:
 	var p := SeriesData.video_path(sid, vid)
 	return p if ResourceLoader.exists(p) else ""
 
-# 彩蛋视频：全屏播放一次，播完或 6.5 秒兜底关闭
-func _play_video_beat(path: String) -> void:
-	var vs = load(path)
+# 彩蛋视频独占输入并暂停战斗，结束时从同一个出口恢复。
+func _play_video_beat(path: String) -> bool:
+	if not is_inside_tree() or _run_over or is_instance_valid(_beat_video) or not ResourceLoader.exists(path):
+		return false
+	var vs := load(path) as VideoStream
 	if vs == null:
-		return
+		return false
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.035, 0.03, 0.025)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.z_index = 75
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	_beat_video_overlay = overlay
+	if _battle_background != null:
+		overlay.offset_top = -_battle_background.portrait_margin
+		overlay.offset_bottom = _battle_background.portrait_margin
+	var display := AspectRatioContainer.new()
+	display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	display.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(display)
 	var v := VideoStreamPlayer.new()
 	v.stream = vs
 	v.expand = true
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.z_index = 75
-	add_child(v)
+	v.volume_db = Aud._vol_db(Aud.sfx_volume())
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	display.add_child(v)
+	var texture := v.get_video_texture()
+	if texture != null and texture.get_height() > 0:
+		display.ratio = float(texture.get_width()) / float(texture.get_height())
+	_beat_video = v
+	var video_id := v.get_instance_id()
+	var close := _close_beat_video.bind(video_id)
+	var skip := MenuUI.button(overlay, "跳过", Rect2(-124, 26, 100, 48), 20,
+		Color(0.11, 0.09, 0.07, 0.94), LIGHT, close, GOLD, 1, 8)
+	skip.set_anchors_preset(Control.PRESET_TOP_RIGHT, true)
+	skip.offset_left = -124.0
+	skip.offset_right = -24.0
+	skip.offset_top = 26.0
+	skip.offset_bottom = 74.0
+	if _core != null:
+		_core.cancel_field_gesture()
+		_core.set_process(false)
+	Aud.set_cinematic_bgm(true)
+	v.finished.connect(close)
 	v.play()
-	v.finished.connect(v.queue_free)
 	var timeout := v.create_tween()
-	timeout.tween_interval(6.5)
-	timeout.tween_callback(v.queue_free)
+	timeout.tween_interval(8.5)
+	timeout.tween_callback(close)
+	return true
+
+func _close_beat_video(video_id := 0) -> void:
+	if not is_instance_valid(_beat_video) or (video_id != 0 and _beat_video.get_instance_id() != video_id):
+		return
+	var v := _beat_video
+	_beat_video = null
+	var overlay := _beat_video_overlay
+	_beat_video_overlay = null
+	overlay.hide()
+	v.stop()
+	overlay.queue_free()
+	Aud.set_cinematic_bgm(false)
 
 func _beat_close(seq: int) -> void:
 	if seq != _beat_seq:
@@ -3329,6 +3379,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func handle_back_request() -> void:
 	if _no_ui or not MenuUI.navigation_available(self):
 		return
+	if is_instance_valid(_beat_video):
+		_close_beat_video()
+		return
 	if _run_over:
 		if is_instance_valid(_result_layer) and _result_layer.get_child_count() > 0:
 			Aud.sfx("ui_back", -11.0)
@@ -3421,7 +3474,7 @@ func _wave_interval() -> float:
 	return 14.0
 
 func _blocking_panel_open() -> bool:
-	if _is_open_panel(_draw_layer) or _exit_open:
+	if is_instance_valid(_beat_video) or _is_open_panel(_draw_layer) or _exit_open:
 		return true
 	for panel in [_god_layer, _trea_layer, _str_layer, _chal_layer, _q_pop, _bm, _curio_detail, _attr_page,
 			_combined_layer, _combined_detail, _detail_layer, _str_menu]:
@@ -3525,7 +3578,6 @@ func _toast_card(name: String, quality: int, tail: String) -> void:
 	_toast("[color=#" + col + "]" + name + "[/color]　" + tail)
 
 func _process(_delta: float) -> void:
-	_series_tick(_delta)
 	if _run_over:
 		_tick_fly(_delta)
 		_tick_pulses(_delta)
@@ -3539,6 +3591,7 @@ func _process(_delta: float) -> void:
 		_tick_fly(_delta)
 		_tick_pulses(_delta)
 		return
+	_series_tick(_delta)
 	var lamp_radius := _aura_radius() if _aura_active() else 0.0
 	var lamp_radius_squared := lamp_radius * lamp_radius
 	if lamp_radius > 0.0:
@@ -4043,6 +4096,7 @@ func _end_run(win: bool) -> void:
 			print("[RUN] lv=", LevelState.current_level, " wave=", _max_wave, " kills=", _kills,
 				" wen=", _wen, " crystal=", _crystal)
 	_run_over = true
+	_close_beat_video()
 	_beat_close(_beat_seq)
 	_hide_soft_hint()
 	_clear_invocation_portrait()
@@ -10796,6 +10850,7 @@ func _play_video_after_beat(v: VideoStreamPlayer, was_running: bool) -> void:
 
 
 func _exit_tree() -> void:
+	_close_beat_video()
 	if is_instance_valid(_portrait_window):
 		_portrait_window.content_scale_aspect = _portrait_original_aspect
 	Aud.stop_battle_sfx()

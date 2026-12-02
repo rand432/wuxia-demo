@@ -40,6 +40,7 @@ static var _bgm_b: AudioStreamPlayer = null
 static var _use_a := true
 static var _cache := {}
 static var _bgm_db := -18.0     # BGM 基准音量
+static var _cinematic_bgm_db := 0.0
 # v16n（用户："背景音有点吵"）：⚠ 原来是 -12dB —— 跟音效（-3~-14dB）几乎一样响，
 #   打着打着就嫌吵。压到 -18dB（约一半响度），音效仍然压得住它。
 #   玩家还能在［设置］里再调（音乐/音效各 5 档，存进设置文档）。
@@ -142,7 +143,7 @@ static func _begin_bgm(key: String, fade: float, request: int) -> void:
 	newp.play()
 	_ensure_playing(newp)
 	_ensure_loaded()
-	_fade_music(newp, _bgm_db + _vol_db(_bgm_vol), fade)
+	_fade_music(newp, _music_target_db(), fade)
 	if old.playing:
 		_fade_music(old, -60.0, fade, true)
 
@@ -151,6 +152,18 @@ static func _cancel_music_fade(player: AudioStreamPlayer) -> void:
 		var fade := player.get_meta("music_fade") as Tween
 		if fade != null and fade.is_valid():
 			fade.kill()
+
+static func _music_target_db() -> float:
+	return _bgm_db + _vol_db(_bgm_vol) + _cinematic_bgm_db
+
+static func set_cinematic_bgm(active: bool) -> void:
+	var gain := linear_to_db(0.6) if active else 0.0
+	if is_equal_approx(gain, _cinematic_bgm_db):
+		return
+	_cinematic_bgm_db = gain
+	var player := _bgm_b if _use_a else _bgm_a
+	if not _shutting_down and is_instance_valid(player) and player.is_inside_tree() and player.playing:
+		_fade_music(player, _music_target_db(), 0.15 if active else 0.25)
 
 static func _fade_music(player: AudioStreamPlayer, db: float, seconds: float, stop_after := false) -> void:
 	_cancel_music_fade(player)
@@ -290,7 +303,7 @@ static func set_bgm_volume(v: float) -> void:
 	var active := _bgm_b if _use_a else _bgm_a
 	if is_instance_valid(active) and active.playing:
 		_cancel_music_fade(active)
-		active.volume_db = _bgm_db + _vol_db(_bgm_vol)
+		active.volume_db = _music_target_db()
 	save_settings()
 
 static func set_sfx_volume(v: float) -> void:

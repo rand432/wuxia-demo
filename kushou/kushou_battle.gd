@@ -2090,6 +2090,9 @@ const ORDER_MOVE_SEC := 6.0           # 走位指令最多管 6 秒
 const ORDER_STOP_DIST := 16.0         # 离目标点多近算"到了"
 const TAP_FOE_R := 46.0               # 点到怪的判定半径（跟着体型放大）
 
+func cancel_field_gesture() -> void:
+	_gesture_start = Vector2.INF
+
 # 点到哪只怪（没有就返回空字典）
 func foe_at(p: Vector2) -> Dictionary:
 	var best: Dictionary = {}
