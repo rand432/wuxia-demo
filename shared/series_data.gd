@@ -176,9 +176,9 @@ const SERIES_CARDS := {
 	"ip_xy_c8": {"name": "子母河水", "series": "ip_xiyou", "rarity": "normal", "voice": "xy_c8"},
 	"ip_xy_end": {"name": "斗战胜佛", "series": "ip_xiyou", "rarity": "line_end", "voice": "xy_end"},
 	"ip_xy_dark": {"name": "天命人·六根", "series": "ip_xiyou", "rarity": "line_end"},
-	"ip_xy_h1": {"name": "石猴出世", "series": "ip_xiyou", "rarity": "hidden", "own_key": "atk", "own_val": 8, "own_text": "攻击 +8（石猴出世）", "mech": "stone_birth", "video": "xy_h1"},
-	"ip_xy_h2": {"name": "三打白骨精", "series": "ip_xiyou", "rarity": "hidden", "own_key": "atk", "own_val": 15, "own_text": "攻击 +15（三打）", "mech": "triple_hit", "voice": "xy_h2"},
-	"ip_xy_h3": {"name": "真假美猴王", "series": "ip_xiyou", "rarity": "hidden", "own_key": "atk", "own_val": 18, "own_text": "攻击 +18（真假分身）", "mech": "clone_guard", "video": "xy_h3"},
+	"ip_xy_h1": {"name": "石猴出世", "series": "ip_xiyou", "rarity": "hidden", "egg": "常驻", "own_key": "atk", "own_val": 8, "own_text": "攻击 +8（石猴出世）", "mech": "stone_birth", "video": "xy_h1"},
+	"ip_xy_h2": {"name": "三打白骨精", "series": "ip_xiyou", "rarity": "hidden", "egg": "常驻", "own_key": "atk", "own_val": 15, "own_text": "攻击 +15（三打）", "mech": "triple_hit", "voice": "xy_h2"},
+	"ip_xy_h3": {"name": "真假美猴王", "series": "ip_xiyou", "rarity": "hidden", "egg": "隐藏", "own_key": "atk", "own_val": 18, "own_text": "攻击 +18（真假分身）", "mech": "clone_guard", "video": "xy_h3"},
 	"ip_xy_t1": {"name": "定海神针", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 2, "trigger": "every_sec", "trigger_val": 20, "own_text": "每 20 秒攻击 +2"},
 	"ip_xy_t2": {"name": "蟠桃", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 6, "trigger": "every_wave", "own_text": "每波开始气血 +6"},
 	"ip_cq_t1": {"name": "攻沙号令", "series": "ip_chuanqi", "rarity": "normal", "own_key": "atk", "own_val": 2, "trigger": "on_kill", "trigger_val": 30, "own_text": "每 30 杀攻击 +2"},
@@ -262,6 +262,30 @@ const SERIES_CARDS := {
 	"ip_xy_e4": {"name": "火焰山", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 6, "trigger": "every_wave", "own_text": "每波开始气血 +6（芭蕉扇）"},
 	"ip_xy_e5": {"name": "女儿国", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 4, "trigger": "every_sec", "trigger_val": 25, "own_text": "每 25 秒气血 +4（子母河）"},
 	"ip_xy_e6": {"name": "灵山见佛", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 8, "trigger": "delayed", "trigger_val": 45, "own_text": "45 秒后攻击 +8（成佛）"},
+	"ip_xy_hero6": {"name": "沙悟净", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 18, "own_text": "气血 +18（卷帘大将）"},
+	"ip_xy_hero7": {"name": "白龙马", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 4, "own_text": "攻击 +4（西海龙马）"},
+	"ip_xy_hero8": {"name": "观音菩萨", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 8, "trigger": "every_wave", "own_text": "每波气血 +8（净瓶甘露）"},
+	"ip_xy_hero9": {"name": "如来佛祖", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 10, "own_text": "攻击 +10（五指山）"},
+	"ip_xy_hero10": {"name": "玉皇大帝", "series": "ip_xiyou", "rarity": "normal", "own_key": "mp", "own_val": 25, "own_text": "内力 +25（天庭）"},
+	"ip_xy_hero11": {"name": "牛魔王", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 8, "risk": {"enemy_add_pct": 10}, "own_text": "攻击 +8，怪物 ×1.1（平天大圣）"},
+	"ip_xy_hero12": {"name": "铁扇公主", "series": "ip_xiyou", "rarity": "normal", "own_key": "crystal_pct", "own_val": 8, "own_text": "灵晶 +8%（芭蕉扇）"},
+	"ip_xy_hero13": {"name": "红孩儿", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 6, "risk": {"self_hp_pct": 5}, "own_text": "攻击 +6，扣 5% 血（三昧真火）"},
+	"ip_xy_e7": {"name": "大闹蟠桃会", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 3, "trigger": "on_kill", "trigger_val": 30, "own_text": "每 30 杀攻击 +3（蟠桃会）"},
+	"ip_xy_e8": {"name": "偷吃人参果", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 10, "trigger": "every_wave", "own_text": "每波气血 +10（人参果）"},
+	"ip_xy_e9": {"name": "三借芭蕉扇", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 2, "trigger": "every_sec", "trigger_val": 20, "own_text": "每 20 秒攻击 +2（三借）"},
+	"ip_xy_e10": {"name": "黑风山盗袈裟", "series": "ip_xiyou", "rarity": "normal", "own_key": "gold_pct", "own_val": 8, "risk": {"enemy_add_pct": 15}, "own_text": "文钱 +8%，怪物 ×1.15（盗袈裟）"},
+	"ip_xy_e11": {"name": "四圣试禅心", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 5, "trigger": "every_sec", "trigger_val": 25, "own_text": "每 25 秒气血 +5（试禅心）"},
+	"ip_xy_e12": {"name": "盘丝洞", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 1, "trigger": "on_kill", "trigger_val": 15, "own_text": "每 15 杀攻击 +1（盘丝洞）"},
+	"ip_xy_e13": {"name": "小雷音寺", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 9, "trigger": "delayed", "trigger_val": 40, "own_text": "40 秒后攻击 +9（黄眉）"},
+	"ip_xy_e14": {"name": "灵山受封", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 12, "trigger": "delayed", "trigger_val": 60, "own_text": "60 秒后攻击 +12（受封）"},
+	"ip_xy_t3": {"name": "三根救命毫毛", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 3, "trigger": "every_sec", "trigger_val": 30, "own_text": "每 30 秒攻击 +3（救命毫毛）"},
+	"ip_xy_r3": {"name": "净瓶甘露", "series": "ip_xiyou", "rarity": "normal", "own_key": "crystal_pct", "own_val": 6, "trigger": "every_wave", "own_text": "每波灵晶 +6%（甘露）"},
+	"ip_xy_r4": {"name": "人参果", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 8, "trigger": "every_wave", "own_text": "每波气血 +8（人参果）"},
+	"ip_xy_k3": {"name": "妖风", "series": "ip_xiyou", "rarity": "normal", "own_key": "gold_pct", "own_val": 6, "risk": {"enemy_add_pct": 20}, "own_text": "文钱 +6%，怪物 ×1.2（妖风）"},
+	"ip_xy_k4": {"name": "紧箍咒·头痛", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 8, "risk": {"self_hp_pct": 6}, "own_text": "攻击 +8，扣 6% 血（紧箍）"},
+	"ip_xy_m4": {"name": "筋斗云·瞬移", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 2, "own_text": "攻击 +2（瞬移，不占格）"},
+	"ip_xy_m5": {"name": "变化术", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 10, "own_text": "气血 +10（变化，不占格）"},
+	"ip_xy_m6": {"name": "分身法", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 3, "own_text": "攻击 +3（分身，不占格）"},
 	"ip_xy_k1": {"name": "血祭", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 6, "risk": {"self_hp_pct": 10}, "own_text": "攻击 +6，立即扣 10% 血"},
 	"ip_xy_k2": {"name": "引怪铃", "series": "ip_xiyou", "rarity": "normal", "own_key": "gold_pct", "own_val": 6, "risk": {"enemy_add_pct": 20}, "own_text": "文钱 +6%，每波多刷 20% 怪"},
 	"ip_hy_k1": {"name": "逆境", "series": "ip_huoying", "rarity": "normal", "own_key": "atk", "own_val": 3, "trigger": "condition", "cond": {"hp_below": 0.5}, "own_text": "血量低于 50% 时攻击 +3"},
@@ -405,7 +429,7 @@ const S_EVENTS := [
 	"ip_xy_e1", "ip_xy_e2", "ip_sg_e1", "ip_sg_e2",
 	"ip_hy_e1", "ip_wow_e1", "ip_jj_e1", "ip_yx_e1",
 ]
-const RARITY_COLORS := {"R": "#9a9a9a", "SR": "#4a86c8", "SSR": "#9a5ad0", "UR": "#d08a2a", "EX": "#d03a3a"}
+const RARITY_COLORS := {"R": "#9a9a9a", "SR": "#4a86c8", "SSR": "#9a5ad0", "SP": "#d08a2a", "EX": "#d03a3a"}
 
 static func rarity_label(cid: String) -> String:
 	var c: Dictionary = SERIES_CARDS.get(cid, {})
@@ -416,10 +440,12 @@ static func rarity_label(cid: String) -> String:
 	if _has_suffix(id, "_mp") or rar == "":
 		return "R"
 	if rar == "line_end":
-		return "UR"
+		return "SP"
 	if _has_suffix(id, "_h"):
 		var n := _suffix_num(id)
-		return "EX" if n >= 3 else "SR"
+		if str(c.get("mech", "")) != "" or n >= 3:
+			return "EX"
+		return "SR"
 	if _has_suffix(id, "_hero"):
 		return "SSR" if S_HEROES.has(id) else "SR"
 	if _has_suffix(id, "_e"):
@@ -476,6 +502,16 @@ static func bgm_path(sid: String) -> String:
 
 static func video_path(sid: String, vid: String) -> String:
 	return "res://assets/series/%s/video/%s.ogv" % [sid, vid]
+
+# 彩蛋类型：常驻（随机可遇）/ 隐藏（需走完线或开暗线后才进池）
+static func egg_kind(cid: String) -> String:
+	var c := card(cid)
+	if c.is_empty() or str(c.get("rarity", "")) != "hidden":
+		return ""
+	var e := str(c.get("egg", ""))
+	if e != "":
+		return e
+	return "隐藏" if _suffix_num(cid) >= 3 else "常驻"
 
 # 彩蛋名 → 彩蛋卡 id（找不到返回空）
 static func hidden_card_id(sid: String, hidden_name: String) -> String:

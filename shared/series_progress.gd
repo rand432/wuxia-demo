@@ -199,15 +199,18 @@ static func note_hidden(sid: String, name: String) -> void:
 
 # 彩蛋判定：line_n 为 0..1 的掷值；命中（<0.03）返回获得的彩蛋名，否则空串。
 # 只从该线尚未获得的隐藏彩蛋里抽；每线每局最多一次由调用方控制。
-static func roll_hidden(sid: String, roll: float) -> String:
+static func roll_hidden(sid: String, roll: float, allow_secret := false) -> String:
 	ensure_loaded()
 	if roll >= 0.03:
 		return ""
 	var pool: Array = []
 	for n_v in SD.series(sid).get("hidden", []):
 		var nm := str(n_v)
-		if not (hidden.get(sid, []) as Array).has(nm):
-			pool.append(nm)
+		if (hidden.get(sid, []) as Array).has(nm):
+			continue
+		if not allow_secret and SD.egg_kind(SD.hidden_card_id(sid, nm)) == "隐藏":
+			continue
+		pool.append(nm)
 	if pool.is_empty():
 		return ""
 	var pick := str(pool[randi() % pool.size()])

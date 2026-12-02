@@ -165,6 +165,9 @@ func _open_cards(sid: String) -> void:
 			break
 		var e: Dictionary = SeriesData.card_entry(str(cid_v))
 		var tag: String = SeriesData.rarity_label(str(cid_v))
+		var ek := SeriesData.egg_kind(str(cid_v))
+		if ek != "":
+			tag += "·" + ek
 		UI.label(_cards_pop, str(c.get("name", "")), Vector2(64, y), Vector2(230, 28), 18, P.INK)
 		UI.label(_cards_pop, "[" + tag + "] " + str(e.get("own_text", "")), Vector2(300, y), Vector2(360, 28), 15, P.DIM)
 		y += 36.0

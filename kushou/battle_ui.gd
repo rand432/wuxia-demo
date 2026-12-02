@@ -2979,7 +2979,7 @@ func _note_series_kills(n: int) -> void:
 				var ult := str(SeriesData.series(sid).get("ultimate", ""))
 				_toast("%s · 明线完成：%s" % [line_name, ult])
 				_play_line_end(sid)
-		var got := SeriesProgress.roll_hidden(sid, randf())
+		var got := SeriesProgress.roll_hidden(sid, randf(), SeriesProgress.is_finished(sid) or SeriesProgress.is_dark(sid))
 		if got != "":
 			var ex_cid := SeriesData.hidden_card_id(sid, got)
 			_toast("彩蛋！" + got)
