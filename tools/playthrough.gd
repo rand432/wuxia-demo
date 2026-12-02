@@ -27,6 +27,7 @@ var restrict_strength := false
 var str_policy := "aggressive"
 var enc_ignore := false
 var late_spend := false
+var draw_after := 0.0
 var _logged_ignored_encounter := false
 var _econ_last := 0.0
 var _logged_quest_completions := 0
@@ -86,6 +87,8 @@ func _ready() -> void:
 			enc_ignore = arg.get_slice("=", 1).to_lower() == "true"
 		if arg.begins_with("--late-spend="):
 			late_spend = arg.get_slice("=", 1).to_lower() == "true"
+		if arg.begins_with("--draw-after="):
+			draw_after = float(arg.get_slice("=", 1))
 		if arg.begins_with("--hold-result-seconds="):
 			hold_result = clampf(float(arg.get_slice("=", 1)), 0.0, 30.0)
 		if arg.begins_with("--exit-action="):
@@ -310,7 +313,7 @@ func _process(dt: float) -> void:
 		if b._trea_layer != null and b._trea_layer.visible:
 			wait_trea = 8
 		return
-	if b._draw_tile != null and b._draw_tile.visible and b._crystal >= b._draw_cost() and not b._pool.is_empty():
+	if t >= draw_after and b._draw_tile != null and b._draw_tile.visible and b._crystal >= b._draw_cost() and not b._pool.is_empty():
 		b._show_draw(true)
 		if b._draw_layer != null and b._draw_layer.visible:
 			wait_draw = 8
