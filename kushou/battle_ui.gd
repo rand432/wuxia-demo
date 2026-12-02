@@ -1162,6 +1162,7 @@ func _refresh_wave_hud(wave: int, complete := false) -> void:
 	var caption := "波 %d/%d" % [wave, _max_wave]
 	if _wave_lb.text != caption:
 		_wave_lb.text = caption
+		_refresh_str_tile()
 	var fraction := clampf(float(wave if complete else wave - 1) / maxf(1.0, float(_max_wave)), 0.0, 1.0)
 	_wave_fill.visible = fraction > 0.0
 	_wave_fill.size.x = WAVE_TRACK_WIDTH * fraction
@@ -3401,6 +3402,9 @@ func _blocking_panel_open() -> bool:
 func _field_input_allowed() -> bool:
 	return not _run_over and not _tutorial_paused and not _blocking_panel_open()
 
+func _in_boss_preparation() -> bool:
+	return _core != null and _max_wave > 1 and int(_core.wave) == _max_wave and not _boss_spawned
+
 func _grant_treasure_milestones(w: int) -> void:
 	var lv := int(LevelState.current_level)
 	if lv < 3 or _max_wave <= 0:
@@ -3433,11 +3437,13 @@ func _schedule_tick(dt: float) -> void:
 			_wave_settled[i] = true
 			_on_wave_clear(i)
 	if w >= _max_wave:
+		_wave_clock += dt
 		_core.boss_required = true
 		if not _boss_spawned and _core.wave_spawn_complete():
 			var normal_alive: int = _core.wave_alive(w, 7, false)
 			if normal_alive <= 6:
 				_boss_spawned = true
+				_refresh_str_tile()
 				print("[SCHED] boss wave=%d normal_alive=%d live=%d" % [w, normal_alive, _core.live_foes()])
 				_core.start_boss(LevelState.boss_tier(), "")
 		# 首领登场后拿到增怪卡，仍需等新增的末波定额投放并击败。
@@ -4262,6 +4268,9 @@ func _refresh_str_tile() -> void:
 			if diff <= 0:
 				s = "Lv%d·可批升" % _str_lv
 				hot = true
+			elif _in_boss_preparation() and _wen >= _str_cost():
+				s = "Lv%d·可升1级" % _str_lv
+				hot = true
 			else:
 				s = "Lv%d 差%d" % [_str_lv, diff]
 				hot = false
@@ -4282,6 +4291,9 @@ func _open_bm() -> void:
 
 func _on_str_main() -> void:
 	if _run_over:
+		return
+	if _in_boss_preparation() and _wen >= _str_cost():
+		_on_str_tile()
 		return
 	if _str_pending:
 		_open_aug_pick()
@@ -10148,6 +10160,7 @@ func _q_style(border: Color, w: int) -> StyleBoxFlat:
 
 func _q_close_popup() -> void:
 	if _q_pop != null:
+		_panel_close("enc")
 		_q_pop.queue_free()
 		_q_pop = null
 
@@ -10166,6 +10179,7 @@ func _q_open_popup() -> void:
 	layer.z_index = 34
 	add_child(layer)
 	_q_pop = layer
+	_panel_open("enc")
 	var dim := ColorRect.new()
 	dim.color = Color(0.05, 0.04, 0.03, 0.55)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -10470,15 +10484,19 @@ func _q_check(q: Dictionary) -> void:
 func _q_tick(dt: float) -> void:
 	if not _q_can_act():
 		return
-	# 设计稿：奇遇是第 4 关才解锁的新功能（统一走解锁表）
+	# 奇遇入口统一走解锁表。
 	if not LevelState.has_feature("encounter"):
 		return
 	if _q_cur.is_empty() and _q_offer.is_empty():
-		_q_t += dt
-		if _q_t >= _q_interval():
+		var interval := _q_interval()
+		_q_t = minf(_q_t + dt, interval)
+		# 末波先保留消费空档，首领登场后不再推新奇遇。已接奇遇不受影响。
+		var preparation_open := _in_boss_preparation() and _wave_clock < 5.0
+		if _q_t >= interval and not preparation_open and not _boss_spawned:
 			_q_t = 0.0
 			_q_roll()
-			_q_seen += 1
+			if not _q_offer.is_empty():
+				_q_seen += 1
 	else:
 		_q_t = 0.0
 	if _q_cur.is_empty():

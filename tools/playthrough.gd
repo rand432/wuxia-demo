@@ -296,6 +296,9 @@ func _process(dt: float) -> void:
 				b._on_str_tile()
 				return
 		elif str_policy == "low":
+			if b._in_boss_preparation() and b._wen >= b._str_cost():
+				b._on_str_main()
+				return
 			if b._wen >= b._str_batch_cost():
 				b._str_batch_upgrade()
 				return
