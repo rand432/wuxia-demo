@@ -176,9 +176,9 @@ const SERIES_CARDS := {
 	"ip_xy_c8": {"name": "子母河水", "series": "ip_xiyou", "rarity": "normal", "voice": "xy_c8"},
 	"ip_xy_end": {"name": "斗战胜佛", "series": "ip_xiyou", "rarity": "line_end", "voice": "xy_end"},
 	"ip_xy_dark": {"name": "天命人·六根", "series": "ip_xiyou", "rarity": "line_end"},
-	"ip_xy_h1": {"name": "石猴出世", "series": "ip_xiyou", "rarity": "hidden", "video": "xy_h1"},
-	"ip_xy_h2": {"name": "三打白骨精", "series": "ip_xiyou", "rarity": "hidden", "voice": "xy_h2"},
-	"ip_xy_h3": {"name": "真假美猴王", "series": "ip_xiyou", "rarity": "hidden", "video": "xy_h3"},
+	"ip_xy_h1": {"name": "石猴出世", "series": "ip_xiyou", "rarity": "hidden", "own_key": "atk", "own_val": 8, "own_text": "攻击 +8（石猴出世）", "mech": "stone_birth", "video": "xy_h1"},
+	"ip_xy_h2": {"name": "三打白骨精", "series": "ip_xiyou", "rarity": "hidden", "own_key": "atk", "own_val": 15, "own_text": "攻击 +15（三打）", "mech": "triple_hit", "voice": "xy_h2"},
+	"ip_xy_h3": {"name": "真假美猴王", "series": "ip_xiyou", "rarity": "hidden", "own_key": "atk", "own_val": 18, "own_text": "攻击 +18（真假分身）", "mech": "clone_guard", "video": "xy_h3"},
 	"ip_xy_t1": {"name": "定海神针", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 2, "trigger": "every_sec", "trigger_val": 20, "own_text": "每 20 秒攻击 +2"},
 	"ip_xy_t2": {"name": "蟠桃", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 6, "trigger": "every_wave", "own_text": "每波开始气血 +6"},
 	"ip_cq_t1": {"name": "攻沙号令", "series": "ip_chuanqi", "rarity": "normal", "own_key": "atk", "own_val": 2, "trigger": "on_kill", "trigger_val": 30, "own_text": "每 30 杀攻击 +2"},
@@ -388,6 +388,76 @@ const SERIES_CARDS := {
 	"ip_jj_h6": {"name": "天堂制造", "series": "ip_jojo", "rarity": "hidden"},
 }
 
+# ---------------- 稀有度（R / SR / SSR / UR / EX）----------------
+const S_HEROES := [
+	"ip_xy_hero1", "ip_xy_hero4",
+	"ip_sg_hero1", "ip_sg_hero2", "ip_sg_hero3", "ip_sg_hero4",
+	"ip_xj_hero1", "ip_xj_hero2", "ip_xj_hero3",
+	"ip_hy_hero1", "ip_hy_hero2", "ip_hy_hero3",
+	"ip_wow_hero1", "ip_wow_hero2", "ip_wow_hero3",
+	"ip_dp_hero1",
+	"ip_ys_hero1", "ip_ys_hero2",
+	"ip_bk_hero1", "ip_bk_hero2",
+	"ip_yx_hero1", "ip_yx_hero2",
+	"ip_jj_hero1", "ip_jj_hero2", "ip_jj_hero3",
+]
+const S_EVENTS := [
+	"ip_xy_e1", "ip_xy_e2", "ip_sg_e1", "ip_sg_e2",
+	"ip_hy_e1", "ip_wow_e1", "ip_jj_e1", "ip_yx_e1",
+]
+const RARITY_COLORS := {"R": "#9a9a9a", "SR": "#4a86c8", "SSR": "#9a5ad0", "UR": "#d08a2a", "EX": "#d03a3a"}
+
+static func rarity_label(cid: String) -> String:
+	var c: Dictionary = SERIES_CARDS.get(cid, {})
+	if c.is_empty():
+		return "R"
+	var id := str(cid)
+	var rar := str(c.get("rarity", "normal"))
+	if _has_suffix(id, "_mp") or rar == "":
+		return "R"
+	if rar == "line_end":
+		return "UR"
+	if _has_suffix(id, "_h"):
+		var n := _suffix_num(id)
+		return "EX" if n >= 3 else "SR"
+	if _has_suffix(id, "_hero"):
+		return "SSR" if S_HEROES.has(id) else "SR"
+	if _has_suffix(id, "_e"):
+		return "SSR" if S_EVENTS.has(id) else "SR"
+	if _has_suffix(id, "_m"):
+		return "SR"
+	if _has_suffix(id, "_t") or _has_suffix(id, "_r") or _has_suffix(id, "_k"):
+		return "R"
+	var n2 := _suffix_num(id)
+	if n2 >= 7:
+		return "SSR"
+	if n2 >= 4:
+		return "SR"
+	return "R"
+
+static func rarity_color(label: String) -> Color:
+	return Color(RARITY_COLORS.get(label, "#9a9a9a"))
+
+# 判断 id 是否以 "_x" 这种“下划线+字母”结尾（x 后面允许跟数字）
+static func _has_suffix(id: String, tail: String) -> bool:
+	var pos := id.rfind(tail)
+	if pos < 0:
+		return false
+	var rest := id.substr(pos + tail.length())
+	if rest == "":
+		return true
+	return rest.is_valid_int()
+
+static func _suffix_num(id: String) -> int:
+	var pos := id.rfind("_")
+	if pos < 0:
+		return 0
+	var s := id.substr(pos + 1)
+	var i := 0
+	while i < s.length() and not s.substr(i).is_valid_int():
+		i += 1
+	return int(s.substr(i)) if s.substr(i).is_valid_int() else 0
+
 static func series_ids() -> Array:
 	return SERIES.keys()
 
@@ -489,6 +559,7 @@ static func card_entry(id: String) -> Dictionary:
 		"combo_name": "", "combo_text": "",
 		"combo_key": "", "combo_val": 0, "entry": true, "unlock_ids": [], "art": card_art(id),
 		"rarity": str(c.get("rarity", "normal")), "mp_only": bool(c.get("mp_only", false)),
+		"mech": str(c.get("mech", "")),
 	}
 
 # 某局可放进卡池的卡（单机过滤 mp_only）

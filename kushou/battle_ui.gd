@@ -344,6 +344,10 @@ var _kills := 0
 var _series_kills_run := {}   # 时空裂缝：本局各系列击杀累计（局末落盘）
 var _series_trigs: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
 var _hero_video_played := {}    # 角色卡专属彩蛋视频（每局每角色最多一次）
+var _ex_triple := false         # EX 三打白骨精：每第 3 次命中双倍
+var _ex_triple_n := 0
+var _ex_bonus_busy := false
+var _ex_clone := 0              # EX 真假美猴王：可挡一次致命
 var _voice_count := 0           # 本局语音播放次数（防审美疲劳）
 var _last_voice_ms := 0
 var _hero_video_count := 0      # 本局角色专属视频次数
@@ -2977,8 +2981,10 @@ func _note_series_kills(n: int) -> void:
 				_play_line_end(sid)
 		var got := SeriesProgress.roll_hidden(sid, randf())
 		if got != "":
+			var ex_cid := SeriesData.hidden_card_id(sid, got)
 			_toast("彩蛋！" + got)
-			_play_beat("彩蛋", got, "hidden", sid, SeriesData.hidden_card_id(sid, got))
+			_apply_ex_hidden(sid, ex_cid)
+			_play_beat("彩蛋", got, "hidden", sid, ex_cid)
 
 # 局末落盘：解锁 toast / 彩蛋判定已在击杀时就地播过，这里只写盘
 # 失败累计：未完成的线连败 3 次 → 开启暗线（走岔）
@@ -3952,6 +3958,14 @@ func _refresh_life_ui() -> void:
 
 func _on_hero_down() -> void:
 	if _run_over:
+		return
+	# EX 彩蛋·真假美猴王：分身替你挡一次致命伤害（本局一次）
+	if _ex_clone > 0:
+		_ex_clone -= 1
+		_core.hero["hp"] = maxf(1.0, float(_core.hero.get("hp_max", 1.0)) * 0.5)
+		_core.running = true
+		_toast("真假分身 · 替你挡了一劫（本局一次）")
+		_spawn_pfx("holy/heal", _hero_screen(), 1.0, "heal", 1.5)
 		return
 	# 奇物·纸人替身：替你挡一次致命伤害（不扣命、不清场）
 	if _curio_id == "zhiren" and _zhiren > 0:
@@ -6662,6 +6676,52 @@ func _play_line_end(sid: String) -> void:
 				if is_instance_valid(ap):
 					ap.queue_free())
 
+# EX 隐藏彩蛋：数值 + 机制 + 语音 + 专属 BGM 一起给
+func _apply_ex_hidden(sid: String, cid: String) -> void:
+	var ent: Dictionary = SeriesData.card_entry(cid)
+	if ent.is_empty():
+		return
+	if str(ent.get("own_key", "")) != "":
+		_apply_series_own(ent)
+	match str(ent.get("mech", "")):
+		"stone_birth":
+			_draw_free += 2
+			_toast("石破天惊 · 免费抽卡 +2")
+		"triple_hit":
+			_ex_triple = true
+			_toast("三打白骨精 · 每第 3 次命中双倍")
+		"clone_guard":
+			_ex_clone = 1
+			_toast("真假分身 · 本局可挡一次致命")
+	_play_ex_audio(sid, cid)
+
+# 彩蛋音频：语音（<卡id>.mp3）+ 专属 BGM（bgm/<卡id>.ogg）
+func _play_ex_audio(sid: String, cid: String) -> void:
+	if _no_ui:
+		return
+	var base := "res://assets/series/%s/" % sid
+	for ext in [".mp3", ".ogg"]:
+		if FileAccess.file_exists(base + cid + ext):
+			_play_stream(base + cid + ext, -4.0)
+			break
+	for ext in [".ogg", ".mp3"]:
+		if FileAccess.file_exists(base + "bgm/" + cid + ext):
+			_play_stream(base + "bgm/" + cid + ext, -7.0)
+			break
+
+func _play_stream(path: String, vol_db: float) -> void:
+	var st = _load_audio(path)
+	if st == null:
+		return
+	var ap := AudioStreamPlayer.new()
+	ap.stream = st
+	ap.volume_db = vol_db
+	add_child(ap)
+	ap.play()
+	ap.finished.connect(func() -> void:
+		if is_instance_valid(ap):
+			ap.queue_free())
+
 # 角色卡专属彩蛋视频：抽到高人气角色时 20% 播 3.5 秒片段（每局每角色一次）
 func _maybe_play_hero_video(cid: String) -> void:
 	if _no_ui or _run_over or not cid.contains("_hero"):
@@ -7635,6 +7695,16 @@ func _on_hero_foe_hit(tgt: Dictionary, dmg: float, crit: bool, heavy: bool) -> v
 	var epoch: int = _core._hero_hit_epoch if _core._hero_hit_epoch >= 0 else _core._enemy_attack_epoch
 	if not _skill_batch_active(epoch) or not _core.foes.has(tgt):
 		return
+	# EX 彩蛋·三打白骨精：每第 3 次命中追加一次等额伤害
+	if _ex_triple and not _ex_bonus_busy:
+		_ex_triple_n += 1
+		if _ex_triple_n % 3 == 0:
+			_ex_bonus_busy = true
+			_core._apply_dmg(tgt, dmg, "物理")
+			if float(tgt.get("hp", 0.0)) <= 0.0:
+				_core._kill_foe(tgt)
+			_ex_bonus_busy = false
+			_toast("三打 · 双倍！")
 	if not _core._hero_hit_manual:
 		_curio_mirror_hit(tgt, dmg)
 		if not _skill_batch_active(epoch) or not _core.foes.has(tgt):

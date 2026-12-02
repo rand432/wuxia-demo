@@ -164,11 +164,7 @@ func _open_cards(sid: String) -> void:
 		if rows >= 22:
 			break
 		var e: Dictionary = SeriesData.card_entry(str(cid_v))
-		var tag := "普通"
-		if str(c.get("rarity", "")) == "hidden":
-			tag = "彩蛋"
-		elif str(c.get("rarity", "")) == "line_end":
-			tag = "炫彩"
+		var tag: String = SeriesData.rarity_label(str(cid_v))
 		UI.label(_cards_pop, str(c.get("name", "")), Vector2(64, y), Vector2(230, 28), 18, P.INK)
 		UI.label(_cards_pop, "[" + tag + "] " + str(e.get("own_text", "")), Vector2(300, y), Vector2(360, 28), 15, P.DIM)
 		y += 36.0
