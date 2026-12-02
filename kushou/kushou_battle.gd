@@ -558,6 +558,9 @@ func set_wave(w: int) -> void:
 #     改它会被盖掉。这里单独一个系数，各处用量自行相乘。
 const DIFFICULTY := 1.5           # 第 10 波起的难度倍率（满值）
 var foe_mul := 1.0
+# 正式章节的敌人数值系数（教学关保持 1.0）
+var chapter_hp_mul := 1.0
+var chapter_atk_mul := 1.0
 
 # v15y（用户："前十波难度下调"）：
 #   原来 DIFFICULTY 是**常数**、所有波都 ×1.5 —— 开局十波也被抬了 50%。
@@ -591,10 +594,10 @@ func _tutorial_hp_mul() -> float:
 	return float(m[clampi(wave - 1, 0, 4)])
 
 func _foe_hp() -> float:
-	return BASE_FOE_HP * pow(WAVE_HP, float(wave - 1)) * foe_mul * diff_mul() * early_mul(false) * _tutorial_hp_mul()      # v14e：关卡难度倍率
+	return BASE_FOE_HP * pow(WAVE_HP, float(wave - 1)) * foe_mul * diff_mul() * early_mul(false) * _tutorial_hp_mul() * chapter_hp_mul      # v14e：关卡难度倍率
 
 func _foe_atk() -> float:
-	return BASE_FOE_ATK * pow(WAVE_ATK, float(wave - 1)) * foe_mul * diff_mul() * early_mul(true)     # v14e：关卡难度倍率
+	return BASE_FOE_ATK * pow(WAVE_ATK, float(wave - 1)) * foe_mul * diff_mul() * early_mul(true) * chapter_atk_mul     # v14e：关卡难度倍率
 
 func _spawn_foe(kind := "normal", hp_mul := 1.0, atk_mul := 1.0, big := false, tier := 1, nm := "", normal_cap := MAX_FOES) -> Dictionary:
 	if foes.size() >= normal_cap and kind == "normal":

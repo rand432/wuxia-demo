@@ -13,18 +13,33 @@ const SERIES := {
 	"ip_chuanqi": {
 		"name": "传奇", "cover_age": "35–45", "open_chapter": 4,
 		"ultimate": "沙巴克城主", "dark_ultimate": "赤月·散人",
+		"ult_card": "ip_cq_end", "dark_card": "ip_cq_dark",
 		"hidden": ["屠龙现世", "祖玛教主", "攻沙号角"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "新手村", "cost_kills": 60, "card": "ip_cq_c1"},
+			{"id": "c2", "name": "祖玛寺庙", "cost_kills": 220, "card": "ip_cq_c2"},
+			{"id": "c3", "name": "赤月峡谷", "cost_kills": 480, "card": "ip_cq_c3"},
+			{"id": "c4", "name": "行会战", "cost_kills": 780, "card": "ip_cq_c4"},
+			{"id": "c5", "name": "沙巴克", "cost_kills": 1100, "card": "ip_cq_c5"},
+		],
 	},
 	"ip_wow": {
 		"name": "魔兽", "cover_age": "35–45", "open_chapter": 5,
 		"ultimate": "巫妖王", "dark_ultimate": "大酋长·地狱咆哮",
+		"ult_card": "ip_wow_end", "dark_card": "ip_wow_dark",
 		"hidden": ["霜之哀伤", "你们还没准备好", "吉安娜"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "暴风城", "cost_kills": 60, "card": "ip_wow_c1"},
+			{"id": "c2", "name": "斯坦索姆", "cost_kills": 220, "card": "ip_wow_c2"},
+			{"id": "c3", "name": "黑石山", "cost_kills": 480, "card": "ip_wow_c3"},
+			{"id": "c4", "name": "诺森德", "cost_kills": 780, "card": "ip_wow_c4"},
+			{"id": "c5", "name": "冰封王座", "cost_kills": 1100, "card": "ip_wow_c5"},
+		],
 	},
 	"ip_xiyou": {
 		"name": "西游", "cover_age": "全年龄", "open_chapter": 6,
 		"ultimate": "斗战胜佛", "dark_ultimate": "天命人·六根",
+		"ult_card": "ip_xy_end", "dark_card": "ip_xy_dark",
 		"hidden": ["石猴出世", "三打白骨精", "真假美猴王"],
 		"chapters": [
 			{"id": "c1", "name": "石猴出世", "cost_kills": 60, "card": "ip_xy_c1"},
@@ -42,48 +57,100 @@ const SERIES := {
 	"ip_sanguo": {
 		"name": "三国", "cover_age": "全年龄", "open_chapter": 7,
 		"ultimate": "一统·武圣", "dark_ultimate": "白门楼",
+		"ult_card": "ip_sg_end", "dark_card": "ip_sg_dark",
 		"hidden": ["桃园结义", "长坂坡", "我从未见过如此厚颜无耻之人"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "桃园结义", "cost_kills": 60, "card": "ip_sg_c1"},
+			{"id": "c2", "name": "虎牢关", "cost_kills": 220, "card": "ip_sg_c2"},
+			{"id": "c3", "name": "长坂坡", "cost_kills": 480, "card": "ip_sg_c3"},
+			{"id": "c4", "name": "赤壁", "cost_kills": 780, "card": "ip_sg_c4"},
+			{"id": "c5", "name": "五丈原", "cost_kills": 1100, "card": "ip_sg_c5"},
+		],
 	},
 	"ip_huoying": {
 		"name": "火影", "cover_age": "18–30", "open_chapter": 8,
 		"ultimate": "六道·火影", "dark_ultimate": "晓·月之眼",
+		"ult_card": "ip_hy_end", "dark_card": "ip_hy_dark",
 		"hidden": ["佩恩来袭", "中忍考试", "终结之谷"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "木叶村", "cost_kills": 60, "card": "ip_hy_c1"},
+			{"id": "c2", "name": "中忍考试", "cost_kills": 180, "card": "ip_hy_c2"},
+			{"id": "c3", "name": "终结之谷", "cost_kills": 360, "card": "ip_hy_c3"},
+			{"id": "c4", "name": "佩恩来袭", "cost_kills": 560, "card": "ip_hy_c4"},
+			{"id": "c5", "name": "忍界大战", "cost_kills": 800, "card": "ip_hy_c5"},
+			{"id": "c6", "name": "终末之谷", "cost_kills": 1080, "card": "ip_hy_c6"},
+		],
 	},
 	"ip_doupo": {
 		"name": "斗破", "cover_age": "20–32", "open_chapter": 9,
 		"ultimate": "斗帝", "dark_ultimate": "异火焚身",
+		"ult_card": "ip_dp_end", "dark_card": "ip_dp_dark",
 		"hidden": ["三年之约", "药老", "陨落心炎"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "乌坦城", "cost_kills": 60, "card": "ip_dp_c1"},
+			{"id": "c2", "name": "三年之约", "cost_kills": 220, "card": "ip_dp_c2"},
+			{"id": "c3", "name": "异火榜", "cost_kills": 480, "card": "ip_dp_c3"},
+			{"id": "c4", "name": "迦南学院", "cost_kills": 780, "card": "ip_dp_c4"},
+			{"id": "c5", "name": "斗帝之路", "cost_kills": 1100, "card": "ip_dp_c5"},
+		],
 	},
 	"ip_xianjian": {
 		"name": "仙剑", "cover_age": "28–40", "open_chapter": 10,
 		"ultimate": "剑仙·蜀山", "dark_ultimate": "拜月教主",
+		"ult_card": "ip_xj_end", "dark_card": "ip_xj_dark",
 		"hidden": ["酒剑仙", "蝶恋", "灵蛇杖"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "余杭镇", "cost_kills": 60, "card": "ip_xj_c1"},
+			{"id": "c2", "name": "锁妖塔", "cost_kills": 220, "card": "ip_xj_c2"},
+			{"id": "c3", "name": "女娲遗迹", "cost_kills": 480, "card": "ip_xj_c3"},
+			{"id": "c4", "name": "拜月教", "cost_kills": 780, "card": "ip_xj_c4"},
+			{"id": "c5", "name": "蝶恋", "cost_kills": 1100, "card": "ip_xj_c5"},
+		],
 	},
 	"ip_yuanshen": {
 		"name": "原神", "cover_age": "15–25", "open_chapter": 11,
 		"ultimate": "旅行者·七元素", "dark_ultimate": "深渊",
+		"ult_card": "ip_ys_end", "dark_card": "ip_ys_dark",
 		"hidden": ["钟离·契约", "雷电将军", "风神"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "蒙德", "cost_kills": 60, "card": "ip_ys_c1"},
+			{"id": "c2", "name": "璃月", "cost_kills": 180, "card": "ip_ys_c2"},
+			{"id": "c3", "name": "稻妻", "cost_kills": 360, "card": "ip_ys_c3"},
+			{"id": "c4", "name": "须弥", "cost_kills": 560, "card": "ip_ys_c4"},
+			{"id": "c5", "name": "枫丹", "cost_kills": 800, "card": "ip_ys_c5"},
+			{"id": "c6", "name": "纳塔", "cost_kills": 1080, "card": "ip_ys_c6"},
+		],
 	},
 	"ip_baokemeng": {
 		"name": "宝可梦", "cover_age": "12–30", "open_chapter": 12,
 		"ultimate": "冠军", "dark_ultimate": "超梦计划",
+		"ult_card": "ip_bk_end", "dark_card": "ip_bk_dark",
 		"hidden": ["超梦", "三圣鸟", "御三家"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "真新镇", "cost_kills": 60, "card": "ip_bk_c1"},
+			{"id": "c2", "name": "道馆", "cost_kills": 220, "card": "ip_bk_c2"},
+			{"id": "c3", "name": "四大天王", "cost_kills": 480, "card": "ip_bk_c3"},
+			{"id": "c4", "name": "冠军之路", "cost_kills": 780, "card": "ip_bk_c4"},
+			{"id": "c5", "name": "神兽", "cost_kills": 1100, "card": "ip_bk_c5"},
+		],
 	},
 	"ip_youxiwang": {
 		"name": "游戏王", "cover_age": "15–35", "open_chapter": 13,
 		"ultimate": "决斗王", "dark_ultimate": "三幻神·艾克佐迪亚",
+		"ult_card": "ip_yx_end", "dark_card": "ip_yx_dark",
 		"hidden": ["青眼白龙", "黑魔导", "三幻神召唤词"],
-		"chapters": [],
+		"chapters": [
+			{"id": "c1", "name": "决斗王国", "cost_kills": 60, "card": "ip_yx_c1"},
+			{"id": "c2", "name": "战斗城市", "cost_kills": 220, "card": "ip_yx_c2"},
+			{"id": "c3", "name": "决斗都市", "cost_kills": 480, "card": "ip_yx_c3"},
+			{"id": "c4", "name": "千年积木", "cost_kills": 780, "card": "ip_yx_c4"},
+			{"id": "c5", "name": "终局决斗", "cost_kills": 1100, "card": "ip_yx_c5"},
+		],
 	},
 	"ip_jojo": {
 		"name": "JOJO", "cover_age": "15–40", "open_chapter": 14,
 		"ultimate": "黄金体验镇魂曲", "dark_ultimate": "DIO·世界",
+		"ult_card": "ip_jj_end", "dark_card": "ip_jj_dark",
 		"hidden": ["石鬼面", "卡兹", "白金之星·时停", "杀手皇后", "镇魂曲", "天堂制造"],
 		"chapters": [
 			{"id": "p1", "name": "幻影血脉", "cost_kills": 60, "card": "ip_jj_p1"},
@@ -91,7 +158,7 @@ const SERIES := {
 			{"id": "p3", "name": "星尘斗士", "cost_kills": 300, "card": "ip_jj_p3"},
 			{"id": "p4", "name": "不灭钻石", "cost_kills": 480, "card": "ip_jj_p4"},
 			{"id": "p5", "name": "黄金之风", "cost_kills": 700, "card": "ip_jj_p5"},
-			{"id": "p6", "name": "石之海", "cost_kills": 960, "card": "ip_jj_end"},
+			{"id": "p6", "name": "石之海", "cost_kills": 960, "card": "ip_jj_c6"},
 		],
 		"unlock_order": ["p1", "p3", "p2", "p4", "p5", "p6"],
 		"assets": {"bgm": ["jj_main", "jj_dark"], "voices": 12, "videos": 6},
@@ -120,8 +187,74 @@ const SERIES_CARDS := {
 	"ip_jj_p3": {"name": "白金之星", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p3"},
 	"ip_jj_p4": {"name": "疯狂钻石", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p4"},
 	"ip_jj_p5": {"name": "黄金体验", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p5"},
-	"ip_jj_end": {"name": "石之自由", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p6"},
+	"ip_jj_c6": {"name": "石之自由", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p6"},
 	"ip_jj_dark": {"name": "DIO·世界", "series": "ip_jojo", "rarity": "line_end"},
+	"ip_jj_end": {"name": "黄金体验镇魂曲", "series": "ip_jojo", "rarity": "line_end"},
+	"ip_cq_c1": {"name": "行会令", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c1"},
+	"ip_cq_c2": {"name": "祖玛卫士", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c2"},
+	"ip_cq_c3": {"name": "赤月恶魔", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c3"},
+	"ip_cq_c4": {"name": "攻城锤", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c4"},
+	"ip_cq_c5": {"name": "屠龙", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c5"},
+	"ip_cq_end": {"name": "沙巴克城主", "series": "ip_chuanqi", "rarity": "line_end"},
+	"ip_cq_dark": {"name": "赤月·散人", "series": "ip_chuanqi", "rarity": "line_end"},
+	"ip_wow_c1": {"name": "兽人步兵", "series": "ip_wow", "rarity": "normal", "voice": "wow_c1"},
+	"ip_wow_c2": {"name": "暴风城卫兵", "series": "ip_wow", "rarity": "normal", "voice": "wow_c2"},
+	"ip_wow_c3": {"name": "狮鹫骑士", "series": "ip_wow", "rarity": "normal", "voice": "wow_c3"},
+	"ip_wow_c4": {"name": "冰霜巨龙", "series": "ip_wow", "rarity": "normal", "voice": "wow_c4"},
+	"ip_wow_c5": {"name": "霜之哀伤", "series": "ip_wow", "rarity": "normal", "voice": "wow_c5"},
+	"ip_wow_end": {"name": "巫妖王", "series": "ip_wow", "rarity": "line_end"},
+	"ip_wow_dark": {"name": "大酋长·地狱咆哮", "series": "ip_wow", "rarity": "line_end"},
+	"ip_sg_c1": {"name": "草船借箭", "series": "ip_sanguo", "rarity": "normal", "voice": "sg_c1"},
+	"ip_sg_c2": {"name": "方天画戟", "series": "ip_sanguo", "rarity": "normal", "voice": "sg_c2"},
+	"ip_sg_c3": {"name": "赤兔", "series": "ip_sanguo", "rarity": "normal", "voice": "sg_c3"},
+	"ip_sg_c4": {"name": "空城计", "series": "ip_sanguo", "rarity": "normal", "voice": "sg_c4"},
+	"ip_sg_c5": {"name": "青龙偃月刀", "series": "ip_sanguo", "rarity": "normal", "voice": "sg_c5"},
+	"ip_sg_end": {"name": "一统·武圣", "series": "ip_sanguo", "rarity": "line_end"},
+	"ip_sg_dark": {"name": "白门楼", "series": "ip_sanguo", "rarity": "line_end"},
+	"ip_hy_c1": {"name": "影分身", "series": "ip_huoying", "rarity": "normal", "voice": "hy_c1"},
+	"ip_hy_c2": {"name": "千鸟", "series": "ip_huoying", "rarity": "normal", "voice": "hy_c2"},
+	"ip_hy_c3": {"name": "螺旋丸", "series": "ip_huoying", "rarity": "normal", "voice": "hy_c3"},
+	"ip_hy_c4": {"name": "须佐能乎", "series": "ip_huoying", "rarity": "normal", "voice": "hy_c4"},
+	"ip_hy_c5": {"name": "九尾", "series": "ip_huoying", "rarity": "normal", "voice": "hy_c5"},
+	"ip_hy_c6": {"name": "尸鬼封尽", "series": "ip_huoying", "rarity": "normal", "voice": "hy_c6"},
+	"ip_hy_end": {"name": "六道·火影", "series": "ip_huoying", "rarity": "line_end"},
+	"ip_hy_dark": {"name": "晓·月之眼", "series": "ip_huoying", "rarity": "line_end"},
+	"ip_dp_c1": {"name": "八极崩", "series": "ip_doupo", "rarity": "normal", "voice": "dp_c1"},
+	"ip_dp_c2": {"name": "药老", "series": "ip_doupo", "rarity": "normal", "voice": "dp_c2"},
+	"ip_dp_c3": {"name": "陨落心炎", "series": "ip_doupo", "rarity": "normal", "voice": "dp_c3"},
+	"ip_dp_c4": {"name": "佛怒火莲", "series": "ip_doupo", "rarity": "normal", "voice": "dp_c4"},
+	"ip_dp_c5": {"name": "斗气化翼", "series": "ip_doupo", "rarity": "normal", "voice": "dp_c5"},
+	"ip_dp_end": {"name": "斗帝", "series": "ip_doupo", "rarity": "line_end"},
+	"ip_dp_dark": {"name": "异火焚身", "series": "ip_doupo", "rarity": "line_end"},
+	"ip_xj_c1": {"name": "御剑术", "series": "ip_xianjian", "rarity": "normal", "voice": "xj_c1"},
+	"ip_xj_c2": {"name": "酒神", "series": "ip_xianjian", "rarity": "normal", "voice": "xj_c2"},
+	"ip_xj_c3": {"name": "五灵轮", "series": "ip_xianjian", "rarity": "normal", "voice": "xj_c3"},
+	"ip_xj_c4": {"name": "灵蛇杖", "series": "ip_xianjian", "rarity": "normal", "voice": "xj_c4"},
+	"ip_xj_c5": {"name": "女娲血", "series": "ip_xianjian", "rarity": "normal", "voice": "xj_c5"},
+	"ip_xj_end": {"name": "剑仙·蜀山", "series": "ip_xianjian", "rarity": "line_end"},
+	"ip_xj_dark": {"name": "拜月教主", "series": "ip_xianjian", "rarity": "line_end"},
+	"ip_ys_c1": {"name": "风之翼", "series": "ip_yuanshen", "rarity": "normal", "voice": "ys_c1"},
+	"ip_ys_c2": {"name": "岩脊", "series": "ip_yuanshen", "rarity": "normal", "voice": "ys_c2"},
+	"ip_ys_c3": {"name": "雷罚恶曜", "series": "ip_yuanshen", "rarity": "normal", "voice": "ys_c3"},
+	"ip_ys_c4": {"name": "深渊咏者", "series": "ip_yuanshen", "rarity": "normal", "voice": "ys_c4"},
+	"ip_ys_c5": {"name": "七天神像", "series": "ip_yuanshen", "rarity": "normal", "voice": "ys_c5"},
+	"ip_ys_c6": {"name": "尘世之锁", "series": "ip_yuanshen", "rarity": "normal", "voice": "ys_c6"},
+	"ip_ys_end": {"name": "旅行者·七元素", "series": "ip_yuanshen", "rarity": "line_end"},
+	"ip_ys_dark": {"name": "深渊", "series": "ip_yuanshen", "rarity": "line_end"},
+	"ip_bk_c1": {"name": "精灵球", "series": "ip_baokemeng", "rarity": "normal", "voice": "bk_c1"},
+	"ip_bk_c2": {"name": "十万伏特", "series": "ip_baokemeng", "rarity": "normal", "voice": "bk_c2"},
+	"ip_bk_c3": {"name": "喷射火焰", "series": "ip_baokemeng", "rarity": "normal", "voice": "bk_c3"},
+	"ip_bk_c4": {"name": "进化石", "series": "ip_baokemeng", "rarity": "normal", "voice": "bk_c4"},
+	"ip_bk_c5": {"name": "超梦", "series": "ip_baokemeng", "rarity": "normal", "voice": "bk_c5"},
+	"ip_bk_end": {"name": "冠军", "series": "ip_baokemeng", "rarity": "line_end"},
+	"ip_bk_dark": {"name": "超梦计划", "series": "ip_baokemeng", "rarity": "line_end"},
+	"ip_yx_c1": {"name": "抽卡", "series": "ip_youxiwang", "rarity": "normal", "voice": "yx_c1"},
+	"ip_yx_c2": {"name": "青眼白龙", "series": "ip_youxiwang", "rarity": "normal", "voice": "yx_c2"},
+	"ip_yx_c3": {"name": "黑魔导", "series": "ip_youxiwang", "rarity": "normal", "voice": "yx_c3"},
+	"ip_yx_c4": {"name": "死者苏生", "series": "ip_youxiwang", "rarity": "normal", "voice": "yx_c4"},
+	"ip_yx_c5": {"name": "三幻神", "series": "ip_youxiwang", "rarity": "normal", "voice": "yx_c5"},
+	"ip_yx_end": {"name": "决斗王·法老", "series": "ip_youxiwang", "rarity": "line_end"},
+	"ip_yx_dark": {"name": "三幻神·艾克佐迪亚", "series": "ip_youxiwang", "rarity": "line_end"},
 }
 
 static func series_ids() -> Array:
@@ -133,8 +266,37 @@ static func series(id: String) -> Dictionary:
 static func card(id: String) -> Dictionary:
 	return SERIES_CARDS.get(id, {})
 
+# 素材路径约定：assets/series/<线id>/<voice_id>.ogg（语音）、main.ogg（BGM）、crack.ogg（裂缝）
+static func voice_path(sid: String, voice_id: String) -> String:
+	return "res://assets/series/%s/%s.ogg" % [sid, voice_id]
+
+static func bgm_path(sid: String) -> String:
+	return "res://assets/series/%s/main.ogg" % sid
+
+static func cracks_path() -> String:
+	return "res://assets/series/crack.ogg"
+
 static func chapters(id: String) -> Array:
 	return SERIES.get(id, {}).get("chapters", [])
+
+# 生成 battle_ui 卡表可用的条目（系列卡形状与普通卡一致）
+const CARD_QUALITY := 4
+
+static func card_entry(id: String) -> Dictionary:
+	var c := card(id)
+	if c.is_empty():
+		return {}
+	var sid := str(c.get("series", ""))
+	var s: Dictionary = SERIES.get(sid, {})
+	return {
+		"id": id, "name": str(c.get("name", "")), "quality": CARD_QUALITY,
+		"series": sid, "label": str(s.get("name", "")),
+		"tier": -1, "idx": 0, "own_key": "", "own_val": 0,
+		"own_text": "系列卡", "set_id": "", "set_size": 0,
+		"combo_name": "", "combo_text": "", "trigger": "",
+		"combo_key": "", "combo_val": 0, "entry": true, "unlock_ids": [], "art": "",
+		"rarity": str(c.get("rarity", "normal")), "mp_only": bool(c.get("mp_only", false)),
+	}
 
 # 某局可放进卡池的卡（单机过滤 mp_only）
 static func poolable(series_id: String, multiplayer: bool = false) -> Array:

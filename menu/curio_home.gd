@@ -278,6 +278,8 @@ func _on_dock(key: String) -> void:
 			UI.navigate(self, "res://menu/partner_home.tscn")
 		"start":
 			UI.navigate(self, "res://menu/main_home.tscn")
+		"series":
+			UI.navigate(self, "res://menu/series_home.tscn")
 
 # ---------------- 子控件 ----------------
 class CurioCard extends Control:

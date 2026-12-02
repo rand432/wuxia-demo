@@ -192,7 +192,7 @@ static func dock(root: Control, active: String, on_pick: Callable) -> void:
 	chrome.position = Vector2(0, DOCK_Y)
 	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(chrome)
-	var tabs := [["start", "关卡"], ["role", "角色"], ["god", "请神"], ["curio", "奇物"]]
+	var tabs := [["start", "关卡"], ["role", "角色"], ["god", "请神"], ["curio", "奇物"], ["series", "系列"]]
 	for i in tabs.size():
 		var key: String = tabs[i][0]
 		var tab := DockTab.new()
@@ -200,8 +200,8 @@ static func dock(root: Control, active: String, on_pick: Callable) -> void:
 		tab.destination = key
 		tab.text = tabs[i][1]
 		tab.active = key == active
-		tab.position = Vector2(24 + i * 170, 9)
-		tab.size = Vector2(162, 86)
+		tab.position = Vector2(12 + i * 138, 9)
+		tab.size = Vector2(128, 86)
 		if on_pick.is_valid():
 			tab.pressed.connect(on_pick.bind(key))
 		chrome.add_child(tab)

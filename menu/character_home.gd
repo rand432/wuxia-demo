@@ -358,6 +358,8 @@ func _on_dock(key: String) -> void:
 			UI.navigate(self, "res://menu/curio_home.tscn")
 		"start":
 			UI.navigate(self, "res://menu/main_home.tscn")
+		"series":
+			UI.navigate(self, "res://menu/series_home.tscn")
 
 var _toast: Label = null
 var _toast_seq := 0

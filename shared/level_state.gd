@@ -146,12 +146,53 @@ static func _write_levels(next_preview: Dictionary, require_immediate := false) 
 		push_error("存档保存失败：%s (%s)" % [SAVE_PATH, error_string(err)])
 	return err
 
+# ============================================================
+# 章节（14 章）：第 1 章是现有九关教学；其余十章内容待做，
+# 现阶段只用于「时空裂缝 → 系列线」的映射与难度系数。
+# ============================================================
+static var waves_override := 0   # >0 时覆盖 waves()（正式章节入口用，0=不覆盖）
+static var chapter_run := 0      # 正在玩的正式章节号（0/1=教学九关）
+static var chapter_level := 1    # 章内第几关（1..10）
+
+const CHAPTERS := [
+	{"id": 1, "name": "初入江湖", "levels": 9,  "series": "",           "life": 1.0,  "atk": 1.0},
+	{"id": 2, "name": "风起云涌", "levels": 10, "series": "",           "life": 1.25, "atk": 1.15},
+	{"id": 3, "name": "血雨腥风", "levels": 10, "series": "",           "life": 1.5,  "atk": 1.3},
+	{"id": 4, "name": "裂界初开", "levels": 10, "series": "ip_chuanqi", "life": 1.8,  "atk": 1.45},
+	{"id": 5, "name": "万界来客", "levels": 10, "series": "ip_wow",     "life": 2.1,  "atk": 1.6},
+	{"id": 6, "name": "群雄逐鹿", "levels": 10, "series": "ip_xiyou",   "life": 2.5,  "atk": 1.8},
+	{"id": 7, "name": "天外有天", "levels": 10, "series": "ip_sanguo",  "life": 3.0,  "atk": 2.0},
+	{"id": 8, "name": "星火燎原", "levels": 10, "series": "ip_huoying", "life": 3.4,  "atk": 2.2},
+	{"id": 9, "name": "斗气长歌", "levels": 10, "series": "ip_doupo",   "life": 3.9,  "atk": 2.4},
+	{"id": 10, "name": "仙缘再续", "levels": 10, "series": "ip_xianjian", "life": 4.4, "atk": 2.6},
+	{"id": 11, "name": "提瓦特之门", "levels": 10, "series": "ip_yuanshen", "life": 5.0, "atk": 2.8},
+	{"id": 12, "name": "精灵之约", "levels": 10, "series": "ip_baokemeng", "life": 5.6, "atk": 3.1},
+	{"id": 13, "name": "决斗之仪", "levels": 10, "series": "ip_youxiwang", "life": 6.3, "atk": 3.4},
+	{"id": 14, "name": "奇妙冒险", "levels": 10, "series": "ip_jojo",   "life": 7.0,  "atk": 3.7},
+]
+
+# 裂缝是否开启：打通第一章（九关教学）即开启
+static func crack_available() -> bool:
+	ensure_loaded()
+	return bool(first_clear.get(str(LEVELS.size()), false))
+
+# 关卡落在第几章
+static func chapter_of_level(level: int) -> Dictionary:
+	var lv := clampi(level, 1, 999)
+	var acc := 0
+	for c in CHAPTERS:
+		acc += int(c.get("levels", 10))
+		if lv <= acc:
+			return c
+	return CHAPTERS[CHAPTERS.size() - 1]
 static func config(level: int = -1) -> Dictionary:
 	ensure_loaded()
 	var lv := current_level if level < 0 else level
 	return LEVELS[clampi(lv - 1, 0, LEVELS.size() - 1)] as Dictionary
 
 static func waves(level: int = -1) -> int:
+	if level < 0 and waves_override > 0:
+		return waves_override
 	return int(config(level).get("waves", 5))
 
 # 九关循环用现有 16 只 Boss 的 4 阶：1-2 关一阶，3-5 二阶，6-8 三阶，9 四阶

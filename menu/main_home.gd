@@ -10,6 +10,9 @@ const LevelState := preload("res://shared/level_state.gd")
 const Audio := preload("res://shared/audio.gd")
 const SaveFile := preload("res://shared/save_file.gd")
 const ForgeData := preload("res://shared/forge_data.gd")
+const CL := preload("res://shared/chapter_levels.gd")
+const CP := preload("res://shared/chapter_progress.gd")
+const SP := preload("res://shared/series_progress.gd")
 const ART_RECT := Rect2(80, 282, 560, 600)
 # 九关画卷：每关一幅，与战斗背景（kushou/battle_ui.gd 的 BgArt）场景对应
 const STAGE_ART := [
@@ -44,6 +47,8 @@ func _ready() -> void:
 	UI.app_bar(self, GameState.player_name, "玄品", _open_settings)
 	# 默认停在当前所在关（不超过已解锁）
 	LevelState.ensure_loaded()
+	LevelState.chapter_run = 0
+	LevelState.waves_override = 0
 	_stage = clampi(LevelState.current_level - 1, 0, clampi(LevelState.max_unlocked, 1, LevelState.LEVELS.size()) - 1)
 	_build_head()
 	_build_tabs()
@@ -89,7 +94,81 @@ func _build_tabs() -> void:
 			_style_tabs())
 		add_child(b)
 		_tabs.append(b)
+	var cb := UI.button(self, "章 节", Rect2(585, 168, 105, 52), 20, P.PAPER_HI, P.INK,
+		func() -> void:
+			if not UI.navigation_available(self): return
+			_open_chapters(), P.GOLD, 1, 8)
+	cb.focus_mode = Control.FOCUS_NONE
 	_style_tabs()
+
+# ---------------- 章节面板（只读） ----------------
+var _chapter_pop: Control = null
+
+func _open_chapters() -> void:
+	if _chapter_pop != null:
+		return
+	_chapter_pop = Control.new()
+	_chapter_pop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_chapter_pop.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_chapter_pop)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.02, 0.02, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_close_chapters())
+	_chapter_pop.add_child(dim)
+	UI.panel(_chapter_pop, Rect2(40, 150, 640, 1000), P.PAPER, 12, P.GOLD, 2)
+	UI.label(_chapter_pop, "章 节", Vector2(0, 166), Vector2(720, 44), 30, P.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	UI.label(_chapter_pop, "共 %d 章 · %d 关" % [LevelState.CHAPTERS.size(), CL.total_levels()],
+		Vector2(0, 210), Vector2(720, 24), 16, P.DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var y := 248.0
+	var first := 1
+	for i in LevelState.CHAPTERS.size():
+		var ch: Dictionary = LevelState.CHAPTERS[i]
+		var n := int(ch.get("levels", 10))
+		var openable := CP.chapter_unlocked(i + 1)
+		var done := CP.cleared_count(i + 1)
+		var state := "可进入" if i == 0 else ("已通 %d/10" % done if openable else "待开放")
+		UI.label(_chapter_pop, "第 %d 章　%s" % [i + 1, str(ch.get("name", ""))],
+			Vector2(76, y), Vector2(300, 28), 19, P.INK if i == 0 else P.DIM)
+		UI.label(_chapter_pop, "%d 关（%d–%d）　%s" % [n, first, first + n - 1, state],
+			Vector2(360, y), Vector2(210, 28), 16, P.GOLD if i == 0 else P.DIM)
+		var bb := UI.button(_chapter_pop, "进入" if openable else "待开放", Rect2(576, y - 2, 88, 32), 16,
+			P.PAPER_HI, P.INK if openable else P.DIM, Callable(), P.LINE, 1, 8)
+		bb.disabled = not openable
+		bb.pressed.connect(_start_chapter.bind(i + 1))
+		first += n
+		y += 52.0
+	UI.button(_chapter_pop, "×", Rect2(632, 158, 34, 30), 20, P.PAPER_HI, P.DIM,
+		func() -> void: _close_chapters(), P.LINE, 1, 8)
+
+func _start_chapter(ci: int) -> void:
+	if not CP.chapter_unlocked(ci):
+		_toast_main("该章尚未开放")
+		return
+	_close_chapters()
+	SP.unlock_for_chapter(ci)   # 该章对应的系列线在进入时激活
+	LevelState.chapter_run = ci
+	if ci <= 1:
+		LevelState.chapter_level = 1
+		LevelState.waves_override = 0
+		LevelState.current_level = clampi(_stage + 1, 1, LevelState.LEVELS.size())
+	else:
+		var first := 1
+		for i in ci - 1:
+			first += int(LevelState.CHAPTERS[i].get("levels", 10))
+		var lvl := CP.start_level(ci)
+		LevelState.chapter_level = lvl
+		LevelState.waves_override = CL.waves(first + lvl - 1)
+		LevelState.current_level = LevelState.LEVELS.size()
+	UI.navigate(self, "res://menu/loading.tscn")
+
+func _close_chapters() -> void:
+	if _chapter_pop != null:
+		_chapter_pop.queue_free()
+		_chapter_pop = null
 
 # 轻提示（主界面用）
 func _toast_main(t: String) -> void:
@@ -244,6 +323,8 @@ func _on_dock(key: String) -> void:
 			UI.navigate(self, "res://menu/partner_home.tscn")
 		"curio":
 			UI.navigate(self, "res://menu/curio_home.tscn")
+		"series":
+			UI.navigate(self, "res://menu/series_home.tscn")
 		"start":
 			# 底栏「开始」只负责来到关卡界面；真正开始用下方大按钮
 			_pulse_start_btn()

@@ -16,6 +16,8 @@ const CardData := preload("res://kushou/card_data.gd")
 const LevelState := preload("res://shared/level_state.gd")
 const TutorialOverlay := preload("res://kushou/tutorial_overlay.gd")
 const AncestorData := preload("res://kushou/ancestor_data.gd")
+const SeriesData := preload("res://shared/series_data.gd")
+const SeriesProgress := preload("res://shared/series_progress.gd")
 const AttackFx := preload("res://kushou/attack_fx.gd")
 const HazardTelegraph := preload("res://kushou/hazard_telegraph.gd")
 const BlackMarket := preload("res://kushou/black_market.gd")
@@ -333,6 +335,7 @@ const WAVE_TRACK_WIDTH := 140.0
 var _hp_lb: Label
 var _wen := 0
 var _kills := 0
+var _series_kills_run := {}   # 时空裂缝：本局各系列击杀累计（局末落盘）
 var _crystal := 100
 var _crystal_lb: Label
 var _draw_paid := false
@@ -1198,6 +1201,11 @@ func _build_field() -> void:
 	_cam.pivot_offset = Vector2(360, 510)   # 以战场中心为缩放中心
 	field_clip.add_child(_cam)
 	_core = BattleCore.new()
+	# 正式章节：敌人数值系数（第 2 章起）
+	if LevelState.chapter_run > 1:
+		var cl := preload("res://shared/chapter_levels.gd")
+		_core.chapter_hp_mul = cl.foe_hp_mul(LevelState.chapter_run, LevelState.chapter_level)
+		_core.chapter_atk_mul = cl.foe_atk_mul(LevelState.chapter_run, LevelState.chapter_level)
 	_core.position = FIELD_POS
 	_core.size = field_clip.size
 	_core.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -2685,6 +2693,191 @@ func _draw_art(path: String) -> Texture2D:
 		_draw_art_cache[path] = _entry_texture(path)
 	return _draw_art_cache[path]
 
+# 时空裂缝：把已解锁的系列卡注册进卡表并注入卡池（单机过滤 mp_only）
+func _inject_series_cards() -> void:
+	for sid_v in SeriesData.series_ids():
+		var sid := str(sid_v)
+		if not SeriesProgress.is_unlocked(sid):
+			continue
+		for cid_v in SeriesProgress.unlocked_cards(sid, false):
+			var cid := str(cid_v)
+			if _card_db.has(cid):
+				continue
+			var e: Dictionary = SeriesData.card_entry(cid)
+			if e.is_empty():
+				continue
+			_card_db[cid] = e
+			_pool.append(cid)
+		if SeriesProgress.mark_seen(sid):
+			var s: Dictionary = SeriesData.series(sid)
+			_play_beat("系列激活", str(s.get("name", sid)) + " · " + str(s.get("cover_age", "")), "unlock", sid)
+
+# 名场面演出：全屏暗角 + 章名卡（不暂停战斗；点击可跳过；2.2 秒自动收）
+var _beat_layer: Control = null
+var _beat_seq := 0
+
+func _play_beat(title: String, sub: String, kind: String, sid := "", voice_id := "") -> void:
+	if _no_ui or _run_over:
+		return
+	_beat_seq += 1
+	var seq := _beat_seq
+	if _beat_layer != null and is_instance_valid(_beat_layer):
+		_beat_layer.queue_free()
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.z_index = 74
+	add_child(layer)
+	_beat_layer = layer
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.02, 0.03, 0.0)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(dim)
+	var panel := Panel.new()
+	panel.position = Vector2(60, 500)
+	panel.size = Vector2(600, 260)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.04, 0.04, 0.88)
+	sb.set_corner_radius_all(14)
+	sb.border_color = Color(0.72, 0.55, 0.24, 0.9)
+	sb.set_border_width_all(2)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(panel)
+	var t := Label.new()
+	t.text = title
+	t.position = Vector2(0, 22)
+	t.size = Vector2(600, 72)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.add_theme_font_override("font", FONT)
+	t.add_theme_font_size_override("font_size", 40)
+	t.add_theme_color_override("font_color", Color(0.97, 0.91, 0.78))
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(t)
+	var s := Label.new()
+	s.text = sub
+	s.position = Vector2(24, 112)
+	s.size = Vector2(552, 110)
+	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	s.add_theme_font_override("font", FONT)
+	s.add_theme_font_size_override("font_size", 20)
+	s.add_theme_color_override("font_color", Color(0.82, 0.78, 0.70))
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(s)
+	layer.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_beat_close(seq))
+	var tw := create_tween()
+	tw.tween_property(dim, "color:a", 0.62, 0.18)
+	tw.tween_interval(2.2)
+	tw.tween_property(layer, "modulate:a", 0.0, 0.28)
+	tw.tween_callback(func() -> void: _beat_close(seq))
+	# 素材优先：<sid>/<voice_id>.ogg 或 main.ogg / crack.ogg；没有就退回程序音效
+	var snd := _series_sound(sid, voice_id, kind)
+	if snd != "":
+		var st = load(snd)
+		if st != null:
+			var ap := AudioStreamPlayer.new()
+			ap.stream = st
+			ap.volume_db = -3.0
+			add_child(ap)
+			ap.play()
+			ap.finished.connect(func() -> void:
+				if is_instance_valid(ap):
+					ap.queue_free())
+			return
+	match kind:
+		"crack":
+			Aud.sfx("drum", -4.0)
+			Aud.sfx("bell", -8.0)
+		"chapter":
+			Aud.sfx("enlighten", -5.0)
+		"hidden":
+			Aud.sfx("ult_ready", -3.0)
+			Aud.sfx("coin", -8.0)
+
+# 素材路径解析（缺失返回空串 → 调用方回退程序音效）
+func _series_sound(sid: String, voice_id: String, kind: String) -> String:
+	if sid != "":
+		if voice_id != "":
+			var v := SeriesData.voice_path(sid, voice_id)
+			if ResourceLoader.exists(v):
+				return v
+		if kind == "unlock":
+			var b := SeriesData.bgm_path(sid)
+			if ResourceLoader.exists(b):
+				return b
+	if kind == "crack":
+		var c := SeriesData.cracks_path()
+		if ResourceLoader.exists(c):
+			return c
+	return ""
+
+func _beat_close(seq: int) -> void:
+	if seq != _beat_seq:
+		return
+	if _beat_layer != null and is_instance_valid(_beat_layer):
+		_beat_layer.queue_free()
+	_beat_layer = null
+# 时空裂缝：本局击杀累计到已激活系列（不即时写盘，局末统一落盘）
+func _note_series_kills(n: int) -> void:
+	if n <= 0 or not SeriesProgress.crack_open:
+		return
+	for sid_v in SeriesProgress.unlocked.keys():
+		var sid := str(sid_v)
+		if not SeriesProgress.is_unlocked(sid):
+			continue
+		var before := SeriesProgress.chapter_count(sid)
+		_series_kills_run[sid] = int(_series_kills_run.get(sid, 0)) + n
+		var after := SeriesData.unlocked_count(sid, SeriesProgress.series_kills(sid) + int(_series_kills_run[sid]))
+		if after <= before:
+			continue
+		var line_name := str(SeriesData.series(sid).get("name", ""))
+		var chs := SeriesData.chapters(sid)
+		for i in range(before, mini(after, chs.size())):
+			_toast("%s · %s 已解锁" % [line_name, str((chs[i] as Dictionary).get("name", ""))])
+		_play_beat(line_name, str((chs[mini(before, chs.size() - 1)] as Dictionary).get("name", "")), "chapter", sid, str((chs[mini(before, chs.size() - 1)] as Dictionary).get("id", "")))
+		# 全章完成 → 发明线终极炫彩（一次），下一局进池
+		if after >= chs.size() and not SeriesProgress.is_finished(sid):
+			if SeriesProgress.grant_ultimate(sid):
+				var ult := str(SeriesData.series(sid).get("ultimate", ""))
+				_toast("%s · 明线完成：%s" % [line_name, ult])
+				_play_beat(line_name, "明线完成 · " + ult, "chapter")
+		var got := SeriesProgress.roll_hidden(sid, randf())
+		if got != "":
+			_toast("彩蛋！" + got)
+			_play_beat("彩蛋", got, "hidden")
+
+# 局末落盘：解锁 toast / 彩蛋判定已在击杀时就地播过，这里只写盘
+# 失败累计：未完成的线连败 3 次 → 开启暗线（走岔）
+# 正式章节：通关记录章内关号（只增不减）
+func _note_chapter_clear() -> void:
+	if LevelState.chapter_run <= 1:
+		return
+	var cp := preload("res://shared/chapter_progress.gd")
+	cp.mark_clear(LevelState.chapter_run, LevelState.chapter_level)
+
+func _note_series_defeat() -> void:
+	if not SeriesProgress.crack_open:
+		return
+	for sid_v in SeriesProgress.unlocked.keys():
+		var sid := str(sid_v)
+		if not SeriesProgress.is_unlocked(sid) or SeriesProgress.is_finished(sid):
+			continue
+		if SeriesProgress.note_fail(sid):
+			_toast("%s · 暗线开启" % str(SeriesData.series(sid).get("name", "")))
+
+func _flush_series_kills() -> void:
+	if _series_kills_run.is_empty():
+		return
+	for sid_v in _series_kills_run.keys():
+		SeriesProgress.add_kills(str(sid_v), int(_series_kills_run[sid_v]))
+	_series_kills_run.clear()
+
 func _roll_draw() -> void:
 	var cands: Array = []
 	for id_v in _pool:
@@ -3450,6 +3643,7 @@ func _on_core_kill(n: int) -> void:
 	if kn < n:
 		kn = n
 	_kills += kn
+	_note_series_kills(kn)   # 时空裂缝：系列线击杀累计（局末落盘）
 	_qc("kill", kn)
 	if _kill_lb != null:
 		_kill_lb.text = str(_kills)
@@ -3671,6 +3865,11 @@ func _clear_merge_fx() -> void:
 	_merge_pending.clear()
 
 func _end_run(win: bool) -> void:
+	if win:
+		_note_chapter_clear()
+	_flush_series_kills()
+	if not win:
+		_note_series_defeat()
 	_clear_merge_fx()
 	_clear_skill_motion()
 	if _run_over:
@@ -3777,6 +3976,8 @@ func _try_save_result_before_exit() -> bool:
 	return saved
 
 func _grant_first_clear(lv: int) -> void:
+	if LevelState.chapter_run > 1:
+		return   # 正式章节走自己的奖励，不触发九关首通
 	var stored_equipment := 0
 	var r := LevelState.first_reward(lv)
 	if r.is_empty():
@@ -5543,6 +5744,14 @@ func _init_cards() -> void:
 			_card_db[str(cid_v)] = ng_cards[cid_v]
 		for id_v in ng.get("entries", []):
 			_pool.append(id_v)
+	# 时空裂缝：打通九关后自动开启；开启即解锁第一条线（传奇）
+	SeriesProgress.crack_open = LevelState.crack_available()
+	SeriesProgress.ensure_first_line()
+	if SeriesProgress.crack_open:
+		_inject_series_cards()
+		if not SeriesProgress.crack_shown:
+			SeriesProgress.mark_crack_shown()
+			_play_beat("时空裂缝", "不属于此界的碎片，落了下来", "crack")
 	_cards.clear()
 	_acquired.clear()
 	_combined.clear()

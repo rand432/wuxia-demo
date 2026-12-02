@@ -427,6 +427,8 @@ func _on_dock(key: String) -> void:
 			UI.navigate(self, "res://menu/character_home.tscn")
 		"curio":
 			UI.navigate(self, "res://menu/curio_home.tscn")
+		"series":
+			UI.navigate(self, "res://menu/series_home.tscn")
 
 class GodArt extends Button:
 	var god_name := ""
