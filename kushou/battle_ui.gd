@@ -2656,9 +2656,9 @@ class Tile extends Button:
 		draw_arc(c, 30, 0.0, TAU, 40, Color(ink, 0.28), 1.0, true)
 		Glyph.draw_ui(self, c, 54, kind, ink)
 		if sub != "":
-			draw_string(F, Vector2(0, size.y - 40), sub, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15,
+			draw_string(F, Vector2(0, size.y - 44), sub, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13,
 				Color(0.86, 0.70, 0.34) if hot else Color(0.66, 0.59, 0.48))
-		draw_string(F, Vector2(0, size.y - 14), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20 if size.x < 130 else 22, ink)
+		draw_string(F, Vector2(0, size.y - 10), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18 if size.x < 130 else 20, ink)
 		if hot and badge > 0 and kind in ["treasure", "mate"]:
 			var value := str(badge)
 			var badge_width := maxf(22.0, F.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10.0)
