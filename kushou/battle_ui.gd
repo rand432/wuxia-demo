@@ -2734,7 +2734,7 @@ func _inject_series_cards() -> void:
 			_pool.append(cid)
 
 func _play_series_entry() -> void:
-	if _no_ui or _run_over or not SeriesProgress.crack_open:
+	if _no_ui or _run_over or is_instance_valid(_beat_video) or not SeriesProgress.crack_open:
 		return
 	if not SeriesProgress.crack_shown:
 		SeriesProgress.mark_crack_shown()
@@ -2831,7 +2831,7 @@ func _play_beat(title: String, sub: String, kind: String, sid := "", voice_id :=
 	# 素材优先：<sid>/<voice_id>.ogg 或 main.ogg / crack.ogg；没有就退回程序音效
 	var snd := _series_sound(sid, voice_id, kind)
 	if snd != "":
-		var st = load(snd)
+		var st = _load_audio(snd)
 		if st != null:
 			var ap := AudioStreamPlayer.new()
 			ap.stream = st
@@ -3369,6 +3369,8 @@ func _show_exit(v: bool) -> void:
 	_exit_open = v
 	_exit_layer.visible = v
 	if v:
+		if _core != null:
+			_core.cancel_field_gesture()
 		_exit_layer.move_to_front()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -3584,6 +3586,8 @@ func _process(_delta: float) -> void:
 		return
 	var blocked := _blocking_panel_open()
 	if not _tutorial_paused and _core != null:
+		if blocked:
+			_core.cancel_field_gesture()
 		_core.set_process(not blocked)
 	if blocked or (_core != null and not _core.running):
 		if _lamp_field != null and _lamp_field.visible:
@@ -6168,6 +6172,8 @@ func _act(kind: String, detail := "") -> void:
 	print("[ACT] t=%.1f kind=%s %s" % [_run_time, kind, detail])
 
 func _panel_open(kind: String) -> void:
+	if _core != null:
+		_core.cancel_field_gesture()
 	if not _panel_open_at.has(kind):
 		_panel_open_at[kind] = Time.get_ticks_msec()
 		print("[PANEL] t=%.1f open %s" % [float(Time.get_ticks_msec() - _wall_t0) / 1000.0, kind])
@@ -6633,6 +6639,48 @@ func _apply_series_own(c: Dictionary) -> void:
 	d[k] = float(c.get("own_val", 0))
 	_apply_own(d)
 
+# 抽到系列卡时播一句台词（有 assets/series/<线id>/<卡id>.mp3 才播）
+func _play_card_voice(cid: String) -> void:
+	if _no_ui:
+		return
+	var c: Dictionary = SeriesData.card(cid)
+	if c.is_empty():
+		return
+	var sid := str(c.get("series", ""))
+	if sid == "":
+		return
+	var base := SeriesData.voice_path(sid, cid).get_basename()
+	var p := ""
+	for ext in [".mp3", ".ogg"]:
+		if FileAccess.file_exists(base + ext) or ResourceLoader.exists(base + ext):
+			p = base + ext
+			break
+	if p == "":
+		return
+	var st = _load_audio(p)
+	if st == null:
+		return
+	var ap := AudioStreamPlayer.new()
+	ap.stream = st
+	ap.volume_db = -6.0
+	add_child(ap)
+	ap.play()
+	ap.finished.connect(func() -> void:
+		if is_instance_valid(ap):
+			ap.queue_free())
+
+# 优先走导入资源；导入缓存缺失时直接从 mp3 字节构造（隔离/首次运行兜底）
+func _load_audio(path: String):
+	var st = load(path)
+	if st != null:
+		return st
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var mp3 := AudioStreamMP3.new()
+	mp3.data = f.get_buffer(f.get_length())
+	return mp3
+
 # ---------------- 系列卡触发器 ----------------
 func _series_register(c: Dictionary) -> void:
 	if _core == null:
@@ -6916,6 +6964,7 @@ func _add_card(id: String) -> void:
 		_acquired[id] = true
 		_apply_series_own(c0)
 		_series_register(c0)
+		_play_card_voice(id)
 		_toast("秘传 · " + str(c0["name"]) + " 已吞噬")
 		_draw_paid = false
 		_show_draw(false)
@@ -6971,6 +7020,7 @@ func _add_card(id: String) -> void:
 	if str(c.get("series", "")).begins_with("ip_"):
 		_apply_series_own(c)
 		_series_register(c)
+		_play_card_voice(id)
 	if bool(c.get("entry", false)):
 		for uid in c.get("unlock_ids", []):
 			var us := str(uid)

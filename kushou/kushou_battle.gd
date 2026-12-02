@@ -2093,13 +2093,17 @@ const TAP_FOE_R := 46.0               # 点到怪的判定半径（跟着体型�
 func cancel_field_gesture() -> void:
 	_gesture_start = Vector2.INF
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		cancel_field_gesture()
+
 # 点到哪只怪（没有就返回空字典）
 func foe_at(p: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var bd := 1.0e9
 	for f_v in foes:
 		var f: Dictionary = f_v
-		if float(f.get("dying", 0.0)) > 0.0:
+		if float(f.get("dying", 0.0)) > 0.0 or float(f.get("hp", 0.0)) <= 0.0:
 			continue
 		var sc := float(f.get("scale", 1.0))
 		var r := TAP_FOE_R * maxf(0.85, sc)
@@ -2145,7 +2149,7 @@ func _swipe_target(start: Vector2, end: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var first := INF
 	for foe: Dictionary in foes:
-		if float(foe.get("dying", 0.0)) > 0.0 or not _in_hero_reach(foe):
+		if float(foe.get("dying", 0.0)) > 0.0 or float(foe.get("hp", 0.0)) <= 0.0 or not _in_hero_reach(foe):
 			continue
 		var actor_scale := float(foe.get("scale", 1.0))
 		var center := Vector2(float(foe["x"]), float(foe["y"]) - 16.0 * actor_scale)
@@ -2234,6 +2238,9 @@ func _order_target() -> Dictionary:
 
 # 点战场下指令（弹窗开着时点击被弹窗吃掉，这里收不到）
 func _gui_input(e: InputEvent) -> void:
+	if e.is_canceled():
+		cancel_field_gesture()
+		return
 	if not e is InputEventMouseButton or e.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var allowed: bool = is_processing() and running and intro_wait <= 0.0 and (not field_input_allowed.is_valid() or field_input_allowed.call())
@@ -2241,7 +2248,7 @@ func _gui_input(e: InputEvent) -> void:
 		_gesture_start = e.position if allowed else Vector2.INF
 		return
 	var start := _gesture_start
-	_gesture_start = Vector2.INF
+	cancel_field_gesture()
 	if not allowed or start == Vector2.INF or not Rect2(Vector2.ZERO, size).has_point(e.position):
 		return
 	tap_at(e.position, start)

@@ -75,25 +75,37 @@ func _field_gesture(start: Vector2, end: Vector2, touch := false) -> void:
 	for pressed in [true, false]:
 		var point := start if pressed else end
 		if touch:
-			var screen := InputEventScreenTouch.new()
-			screen.position = root.get_stretch_transform() * point
-			screen.pressed = pressed
-			Input.parse_input_event(screen)
+			_field_touch(point, pressed)
 			if pressed and start != end:
 				var drag := InputEventScreenDrag.new()
 				drag.position = root.get_stretch_transform() * end
-				drag.relative = drag.position - screen.position
+				drag.relative = drag.position - root.get_stretch_transform() * start
 				Input.parse_input_event(drag)
 		else:
-			var button := InputEventMouseButton.new()
-			button.position = point
-			button.global_position = point
-			button.button_index = MOUSE_BUTTON_LEFT
-			button.pressed = pressed
-			button.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
-			root.push_input(button, true)
+			_field_mouse(point, pressed)
 	if touch:
 		Input.flush_buffered_events()
+
+func _field_touch(point: Vector2, pressed: bool, canceled := false) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = root.get_stretch_transform() * point
+	event.pressed = pressed
+	event.canceled = canceled
+	Input.parse_input_event(event)
+
+func _field_mouse(point: Vector2, pressed: bool) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	motion.button_mask = 0 if pressed else MOUSE_BUTTON_MASK_LEFT
+	root.push_input(motion, true)
+	var button := InputEventMouseButton.new()
+	button.position = point
+	button.global_position = point
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = pressed
+	button.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	root.push_input(button, true)
 
 func _audit_field_gestures() -> void:
 	LS.ensure_loaded()
@@ -136,6 +148,35 @@ func _audit_field_gestures() -> void:
 	var empty := transform * (hero + Vector2(145, -160))
 	var first := transform * (hero + Vector2(-24, -77))
 	var second := transform * (hero + Vector2(24, -77))
+	_field_mouse(first, true)
+	battle._show_exit(true)
+	battle._show_exit(false)
+	_field_mouse(first, false)
+	assert(counts == [0, 0, 0], "closing a modal must discard the held press")
+	_field_mouse(first, true)
+	core.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_field_mouse(first, false)
+	assert(counts == [0, 0, 0], "losing focus must discard the held press")
+	_field_mouse(first, true)
+	core.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_field_mouse(first, false)
+	assert(counts == [0, 0, 0], "entering the background must discard the held press")
+	_field_mouse(first, true)
+	battle._show_draw(true)
+	battle._show_draw(false)
+	_field_mouse(first, false)
+	assert(counts == [0, 0, 0], "opening and closing a paid draw must discard the held press")
+	var hud_point: Vector2 = battle._draw_tile.get_global_rect().get_center()
+	_field_mouse(hud_point, true)
+	_field_mouse(first, false)
+	assert(counts == [0, 0, 0] and not battle._draw_open, "holding a HUD button then releasing in combat must not launch either action")
+	_field_mouse(first, true)
+	_field_mouse(hud_point, false)
+	assert(counts == [0, 0, 0] and not battle._draw_open, "a battlefield press released over the HUD must not launch either action")
+	foes[0]["hp"] = 0.0
+	assert(not is_same(core.foe_at(transform.affine_inverse() * first), foes[0]))
+	assert(not is_same(core._swipe_target(transform.affine_inverse() * first, transform.affine_inverse() * second), foes[0]))
+	foes[0]["hp"] = 10000.0
 	_field_gesture(empty, empty)
 	_field_gesture(empty, empty)
 	assert(counts == [1, 0, 0] and core._hero_cd == 0.0 and battle._frame_fx_live > 0)
@@ -165,10 +206,25 @@ func _audit_field_gestures() -> void:
 	if DisplayServer.get_name() != "headless":
 		core._hero_cd = 0.0
 		core._hitstop = 0.0
+		_field_touch(first, true)
+		Input.flush_buffered_events()
+		_field_touch(first, false, true)
+		Input.flush_buffered_events()
+		assert(counts == [3, 2, 2] and core._gesture_start == Vector2.INF, "canceled touch must not attack")
 		_field_gesture(first, second, true)
 		assert(counts == [4, 3, 2] and is_same(core._hero_pending, foes[0]),
 			"raw touch counts=%s hover=%s transform=%s" % [counts, root.gui_get_hovered_control(), root.get_stretch_transform()])
-		print("PASS: touch events follow the same single-target swipe path")
+		for frame in 12:
+			core._hitstop = 0.0
+			core._process(1.0 / 60.0)
+		core._hero_cd = 0.0
+		core._hitstop = 0.0
+		_field_gesture(second, second, true)
+		assert(counts == [5, 4, 3] and is_same(core._hero_pending, foes[1]), "raw touch tap must start only one swing")
+		print("PASS: touch tap and swipe each start a single-target swing")
+		core.set_process(false)
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png("res://../gesture-ink.png") == OK)
 	print("PASS: GUI click and swipe, ink frames, one hit with splash equipped, modal shielding and shared cooldown")
 	battle.queue_free()
 	await process_frame
