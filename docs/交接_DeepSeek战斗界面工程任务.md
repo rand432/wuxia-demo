@@ -1626,3 +1626,13 @@
 - 无游戏代码改动
 - 交付说明：`docs/交付_批次81_触发风险卡_2026-12-02.md`
 - 提交：29fe2c8
+
+## 第八十二批交付（2026-12-02）
+
+- 清点11线153卡；own: atk116/gold25/hp8/crystal_flat3/mp1；未消费字段0
+- 触发 every_sec6/every_wave5/on_kill4/delayed1/condition1；风险 enemy_add2/self_hp4
+- 7组重复签名（atk3/5/9/12等）；未新增卡，先等纵切定流派
+- 清单 `docs/series_inventory_2026-12-02.json`
+- 未验卡面/解锁/实跑收益/联机/演出；去重方案未定
+- 交付说明：`docs/交付_批次82_系列数据_2026-12-02.md`
+- 提交：__H82__

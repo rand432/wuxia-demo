@@ -1,0 +1,288 @@
+{
+  "cards": 153,
+  "duplicates": [
+    {
+      "ids": [
+        "ip_xy_c1",
+        "ip_xy_c2",
+        "ip_xy_c3",
+        "ip_xy_mp1",
+        "ip_xy_mp2",
+        "ip_xy_mp3",
+        "ip_jj_dio1",
+        "ip_jj_p1",
+        "ip_jj_p2",
+        "ip_jj_p3",
+        "ip_cq_c1",
+        "ip_cq_c2",
+        "ip_cq_c3",
+        "ip_wow_c1",
+        "ip_wow_c2",
+        "ip_wow_c3",
+        "ip_sg_c1",
+        "ip_sg_c2",
+        "ip_sg_c3",
+        "ip_hy_c1",
+        "ip_hy_c2",
+        "ip_hy_c3",
+        "ip_dp_c1",
+        "ip_dp_c2",
+        "ip_dp_c3",
+        "ip_xj_c1",
+        "ip_xj_c2",
+        "ip_xj_c3",
+        "ip_ys_c1",
+        "ip_ys_c2",
+        "ip_ys_c3",
+        "ip_bk_c1",
+        "ip_bk_c2",
+        "ip_bk_c3",
+        "ip_yx_c1",
+        "ip_yx_c2",
+        "ip_yx_c3"
+      ],
+      "sig": "atk|3||0.0|{  }"
+    },
+    {
+      "ids": [
+        "ip_xy_c4",
+        "ip_xy_c5",
+        "ip_xy_c6",
+        "ip_jj_p4",
+        "ip_jj_p5",
+        "ip_jj_c6",
+        "ip_cq_c4",
+        "ip_cq_c5",
+        "ip_wow_c4",
+        "ip_wow_c5",
+        "ip_sg_c4",
+        "ip_sg_c5",
+        "ip_hy_c4",
+        "ip_hy_c5",
+        "ip_hy_c6",
+        "ip_dp_c4",
+        "ip_dp_c5",
+        "ip_xj_c4",
+        "ip_xj_c5",
+        "ip_ys_c4",
+        "ip_ys_c5",
+        "ip_ys_c6",
+        "ip_bk_c4",
+        "ip_bk_c5",
+        "ip_yx_c4",
+        "ip_yx_c5"
+      ],
+      "sig": "atk|5||0.0|{  }"
+    },
+    {
+      "ids": [
+        "ip_xy_c7",
+        "ip_xy_c8",
+        "ip_jj_dio3"
+      ],
+      "sig": "atk|9||0.0|{  }"
+    },
+    {
+      "ids": [
+        "ip_xy_end",
+        "ip_xy_dark",
+        "ip_jj_dio4",
+        "ip_jj_h7",
+        "ip_jj_dark",
+        "ip_jj_end",
+        "ip_cq_end",
+        "ip_cq_dark",
+        "ip_wow_end",
+        "ip_wow_dark",
+        "ip_sg_end",
+        "ip_sg_dark",
+        "ip_hy_end",
+        "ip_hy_dark",
+        "ip_dp_end",
+        "ip_dp_dark",
+        "ip_xj_end",
+        "ip_xj_dark",
+        "ip_ys_end",
+        "ip_ys_dark",
+        "ip_bk_end",
+        "ip_bk_dark",
+        "ip_yx_end",
+        "ip_yx_dark"
+      ],
+      "sig": "atk|12||0.0|{  }"
+    },
+    {
+      "ids": [
+        "ip_xy_h1",
+        "ip_xy_h2",
+        "ip_cq_h1",
+        "ip_cq_h2",
+        "ip_wow_h1",
+        "ip_wow_h2",
+        "ip_sg_h1",
+        "ip_sg_h2",
+        "ip_hy_h1",
+        "ip_hy_h2",
+        "ip_dp_h1",
+        "ip_dp_h2",
+        "ip_xj_h1",
+        "ip_xj_h2",
+        "ip_ys_h1",
+        "ip_ys_h2",
+        "ip_bk_h1",
+        "ip_bk_h2",
+        "ip_yx_h1",
+        "ip_yx_h2",
+        "ip_jj_h1",
+        "ip_jj_h2"
+      ],
+      "sig": "gold_pct|5||0.0|{  }"
+    },
+    {
+      "ids": [
+        "ip_xy_h3",
+        "ip_cq_h3",
+        "ip_wow_h3",
+        "ip_sg_h3",
+        "ip_hy_h3",
+        "ip_dp_h3",
+        "ip_xj_h3",
+        "ip_ys_h3",
+        "ip_bk_h3",
+        "ip_yx_h3",
+        "ip_jj_h3",
+        "ip_jj_h4",
+        "ip_jj_h5",
+        "ip_jj_h6"
+      ],
+      "sig": "atk|6||0.0|{  }"
+    },
+    {
+      "ids": [
+        "ip_xy_m2",
+        "ip_jj_dio2"
+      ],
+      "sig": "hp|15||0.0|{  }"
+    }
+  ],
+  "own": {
+    "atk": 116,
+    "crystal_flat": 3,
+    "gold_pct": 25,
+    "hp": 8,
+    "mp": 1
+  },
+  "risk": {
+    "enemy_add_pct": 2,
+    "self_hp_pct": 4
+  },
+  "series": [
+    {
+      "cards": 12,
+      "chapters": 5,
+      "dark": "ip_cq_dark",
+      "id": "ip_chuanqi",
+      "name": "传奇",
+      "open": 4,
+      "ult": "ip_cq_end"
+    },
+    {
+      "cards": 12,
+      "chapters": 5,
+      "dark": "ip_wow_dark",
+      "id": "ip_wow",
+      "name": "魔兽",
+      "open": 5,
+      "ult": "ip_wow_end"
+    },
+    {
+      "cards": 25,
+      "chapters": 9,
+      "dark": "ip_xy_dark",
+      "id": "ip_xiyou",
+      "name": "西游",
+      "open": 6,
+      "ult": "ip_xy_end"
+    },
+    {
+      "cards": 12,
+      "chapters": 5,
+      "dark": "ip_sg_dark",
+      "id": "ip_sanguo",
+      "name": "三国",
+      "open": 7,
+      "ult": "ip_sg_end"
+    },
+    {
+      "cards": 13,
+      "chapters": 6,
+      "dark": "ip_hy_dark",
+      "id": "ip_huoying",
+      "name": "火影",
+      "open": 8,
+      "ult": "ip_hy_end"
+    },
+    {
+      "cards": 12,
+      "chapters": 5,
+      "dark": "ip_dp_dark",
+      "id": "ip_doupo",
+      "name": "斗破",
+      "open": 9,
+      "ult": "ip_dp_end"
+    },
+    {
+      "cards": 11,
+      "chapters": 5,
+      "dark": "ip_xj_dark",
+      "id": "ip_xianjian",
+      "name": "仙剑",
+      "open": 10,
+      "ult": "ip_xj_end"
+    },
+    {
+      "cards": 12,
+      "chapters": 6,
+      "dark": "ip_ys_dark",
+      "id": "ip_yuanshen",
+      "name": "原神",
+      "open": 11,
+      "ult": "ip_ys_end"
+    },
+    {
+      "cards": 11,
+      "chapters": 5,
+      "dark": "ip_bk_dark",
+      "id": "ip_baokemeng",
+      "name": "宝可梦",
+      "open": 12,
+      "ult": "ip_bk_end"
+    },
+    {
+      "cards": 11,
+      "chapters": 5,
+      "dark": "ip_yx_dark",
+      "id": "ip_youxiwang",
+      "name": "游戏王",
+      "open": 13,
+      "ult": "ip_yx_end"
+    },
+    {
+      "cards": 22,
+      "chapters": 6,
+      "dark": "ip_jj_dark",
+      "id": "ip_jojo",
+      "name": "JOJO",
+      "open": 14,
+      "ult": "ip_jj_end"
+    }
+  ],
+  "trigger": {
+    "condition": 1,
+    "delayed": 1,
+    "every_sec": 6,
+    "every_wave": 5,
+    "on_kill": 4
+  },
+  "unsupported": []
+}
