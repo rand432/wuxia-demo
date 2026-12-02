@@ -179,9 +179,24 @@ const SERIES_CARDS := {
 	"ip_xy_h1": {"name": "石猴出世", "series": "ip_xiyou", "rarity": "hidden", "video": "xy_h1"},
 	"ip_xy_h2": {"name": "三打白骨精", "series": "ip_xiyou", "rarity": "hidden", "voice": "xy_h2"},
 	"ip_xy_h3": {"name": "真假美猴王", "series": "ip_xiyou", "rarity": "hidden", "video": "xy_h3"},
+	"ip_xy_k1": {"name": "血祭", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 6, "risk": {"self_hp_pct": 10}, "own_text": "攻击 +6，立即扣 10% 血"},
+	"ip_xy_k2": {"name": "引怪铃", "series": "ip_xiyou", "rarity": "normal", "own_key": "gold_pct", "own_val": 6, "risk": {"enemy_add_pct": 20}, "own_text": "文钱 +6%，每波多刷 20% 怪"},
+	"ip_hy_k1": {"name": "逆境", "series": "ip_huoying", "rarity": "normal", "own_key": "atk", "own_val": 3, "trigger": "condition", "cond": {"hp_below": 0.5}, "own_text": "血量低于 50% 时攻击 +3"},
+	"ip_xy_r1": {"name": "蟠桃园", "series": "ip_xiyou", "rarity": "normal", "own_key": "crystal_flat", "own_val": 1, "trigger": "every_wave", "own_text": "每波开始 +1 灵晶"},
+	"ip_xy_r2": {"name": "紧箍咒·定身", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 5, "trigger": "every_sec", "trigger_val": 15, "own_text": "每 15 秒气血 +5"},
+	"ip_hy_r1": {"name": "查克拉提炼", "series": "ip_huoying", "rarity": "normal", "own_key": "atk", "own_val": 1, "trigger": "on_kill", "trigger_val": 20, "own_text": "每 20 杀攻击 +1"},
+	"ip_cq_r1": {"name": "爆装", "series": "ip_chuanqi", "rarity": "normal", "own_key": "gold_pct", "own_val": 1, "trigger": "on_kill", "trigger_val": 15, "own_text": "每 15 杀文钱 +1%"},
+	"ip_xy_m1": {"name": "三星洞学艺", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 2, "own_text": "攻击 +2（吞噬，不占格）"},
+	"ip_xy_m2": {"name": "铜头铁臂", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 15, "own_text": "气血 +15（吞噬，不占格）"},
+	"ip_xy_m3": {"name": "七十二变", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 20, "own_text": "气血 +20（吞噬，不占格）"},
 	"ip_xy_mp1": {"name": "紧箍咒·定心", "series": "ip_xiyou", "rarity": "normal", "mp_only": true, "aura": true},
 	"ip_xy_mp2": {"name": "齐天大圣令", "series": "ip_xiyou", "rarity": "normal", "mp_only": true, "aura": true},
 	"ip_xy_mp3": {"name": "七十二变·替身", "series": "ip_xiyou", "rarity": "normal", "mp_only": true, "aura": true},
+	"ip_jj_dio1": {"name": "迪奥·拳脚", "series": "ip_jojo", "rarity": "normal", "own_key": "atk", "own_val": 3, "own_text": "攻击 +3（拳脚）"},
+	"ip_jj_dio2": {"name": "迪奥·石鬼面", "series": "ip_jojo", "rarity": "normal", "own_key": "hp", "own_val": 15, "own_text": "气血 +15（吸血鬼）"},
+	"ip_jj_dio3": {"name": "迪奥·木大木大", "series": "ip_jojo", "rarity": "normal", "own_key": "atk", "own_val": 9, "own_text": "攻击 +9（替身连打）"},
+	"ip_jj_dio4": {"name": "迪奥·时停", "series": "ip_jojo", "rarity": "line_end", "own_key": "atk", "own_val": 12, "own_text": "攻击 +12（时间停止）"},
+	"ip_jj_h7": {"name": "天堂迪奥", "series": "ip_jojo", "rarity": "hidden", "own_key": "atk", "own_val": 12, "own_text": "攻击 +12（天堂之眼：改写现实）"},
 	"ip_jj_p1": {"name": "石鬼面", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p1"},
 	"ip_jj_p2": {"name": "波纹", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p2"},
 	"ip_jj_p3": {"name": "白金之星", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p3"},
@@ -255,6 +270,39 @@ const SERIES_CARDS := {
 	"ip_yx_c5": {"name": "三幻神", "series": "ip_youxiwang", "rarity": "normal", "voice": "yx_c5"},
 	"ip_yx_end": {"name": "决斗王·法老", "series": "ip_youxiwang", "rarity": "line_end"},
 	"ip_yx_dark": {"name": "三幻神·艾克佐迪亚", "series": "ip_youxiwang", "rarity": "line_end"},
+	"ip_cq_h1": {"name": "屠龙现世", "series": "ip_chuanqi", "rarity": "hidden"},
+	"ip_cq_h2": {"name": "祖玛教主", "series": "ip_chuanqi", "rarity": "hidden"},
+	"ip_cq_h3": {"name": "攻沙号角", "series": "ip_chuanqi", "rarity": "hidden"},
+	"ip_wow_h1": {"name": "霜之哀伤", "series": "ip_wow", "rarity": "hidden"},
+	"ip_wow_h2": {"name": "你们还没准备好", "series": "ip_wow", "rarity": "hidden"},
+	"ip_wow_h3": {"name": "吉安娜", "series": "ip_wow", "rarity": "hidden"},
+	"ip_sg_h1": {"name": "桃园结义", "series": "ip_sanguo", "rarity": "hidden"},
+	"ip_sg_h2": {"name": "长坂坡", "series": "ip_sanguo", "rarity": "hidden"},
+	"ip_sg_h3": {"name": "我从未见过有如此厚颜无耻之人", "series": "ip_sanguo", "rarity": "hidden"},
+	"ip_hy_h1": {"name": "佩恩来袭", "series": "ip_huoying", "rarity": "hidden"},
+	"ip_hy_h2": {"name": "中忍考试", "series": "ip_huoying", "rarity": "hidden"},
+	"ip_hy_h3": {"name": "终结之谷", "series": "ip_huoying", "rarity": "hidden"},
+	"ip_dp_h1": {"name": "三年之约", "series": "ip_doupo", "rarity": "hidden"},
+	"ip_dp_h2": {"name": "药老", "series": "ip_doupo", "rarity": "hidden"},
+	"ip_dp_h3": {"name": "陨落心炎", "series": "ip_doupo", "rarity": "hidden"},
+	"ip_xj_h1": {"name": "酒剑仙", "series": "ip_xianjian", "rarity": "hidden"},
+	"ip_xj_h2": {"name": "蝶恋", "series": "ip_xianjian", "rarity": "hidden"},
+	"ip_xj_h3": {"name": "灵蛇杖", "series": "ip_xianjian", "rarity": "hidden"},
+	"ip_ys_h1": {"name": "钟离·契约", "series": "ip_yuanshen", "rarity": "hidden"},
+	"ip_ys_h2": {"name": "雷电将军", "series": "ip_yuanshen", "rarity": "hidden"},
+	"ip_ys_h3": {"name": "风神", "series": "ip_yuanshen", "rarity": "hidden"},
+	"ip_bk_h1": {"name": "超梦", "series": "ip_baokemeng", "rarity": "hidden"},
+	"ip_bk_h2": {"name": "三圣鸟", "series": "ip_baokemeng", "rarity": "hidden"},
+	"ip_bk_h3": {"name": "御三家", "series": "ip_baokemeng", "rarity": "hidden"},
+	"ip_yx_h1": {"name": "青眼白龙", "series": "ip_youxiwang", "rarity": "hidden"},
+	"ip_yx_h2": {"name": "黑魔导", "series": "ip_youxiwang", "rarity": "hidden"},
+	"ip_yx_h3": {"name": "三幻神召唤词", "series": "ip_youxiwang", "rarity": "hidden"},
+	"ip_jj_h1": {"name": "石鬼面", "series": "ip_jojo", "rarity": "hidden"},
+	"ip_jj_h2": {"name": "卡兹", "series": "ip_jojo", "rarity": "hidden"},
+	"ip_jj_h3": {"name": "白金之星·时停", "series": "ip_jojo", "rarity": "hidden"},
+	"ip_jj_h4": {"name": "杀手皇后", "series": "ip_jojo", "rarity": "hidden"},
+	"ip_jj_h5": {"name": "镇魂曲", "series": "ip_jojo", "rarity": "hidden"},
+	"ip_jj_h6": {"name": "天堂制造", "series": "ip_jojo", "rarity": "hidden"},
 }
 
 static func series_ids() -> Array:
@@ -272,6 +320,17 @@ static func voice_path(sid: String, voice_id: String) -> String:
 
 static func bgm_path(sid: String) -> String:
 	return "res://assets/series/%s/main.ogg" % sid
+
+static func video_path(sid: String, vid: String) -> String:
+	return "res://assets/series/%s/video/%s.ogv" % [sid, vid]
+
+# 彩蛋名 → 彩蛋卡 id（找不到返回空）
+static func hidden_card_id(sid: String, hidden_name: String) -> String:
+	for cid_v in SERIES_CARDS.keys():
+		var c: Dictionary = SERIES_CARDS[cid_v]
+		if str(c.get("series", "")) == sid and str(c.get("rarity", "")) == "hidden" and str(c.get("name", "")) == hidden_name:
+			return str(cid_v)
+	return ""
 
 static func cracks_path() -> String:
 	return "res://assets/series/crack.ogg"
@@ -300,12 +359,51 @@ static func card_entry(id: String) -> Dictionary:
 		return {}
 	var sid := str(c.get("series", ""))
 	var s: Dictionary = SERIES.get(sid, {})
+	var rar := str(c.get("rarity", "normal"))
+	# 品质梯度：线章 1–3 低 / 4–6 中 / 7–9 高；彩蛋前 2 张普通、其余真隐藏；明/暗线最高
+	var cidx := 0
+	for i in range(id.length() - 1, -1, -1):
+		var ch := id[i]
+		if ch >= "0" and ch <= "9":
+			cidx = int(ch) + cidx * 10
+		else:
+			break
+	var own_key := "atk"
+	var own_val := 3
+	var own_text := "攻击 +3"
+	if rar == "line_end":
+		own_key = "atk"
+		own_val = 12
+		own_text = "攻击 +12（炫彩）"
+	elif rar == "hidden":
+		if cidx <= 2:
+			own_key = "gold_pct"
+			own_val = 5
+			own_text = "文钱 +5%（彩蛋）"
+		else:
+			own_key = "atk"
+			own_val = 6
+			own_text = "攻击 +6（隐藏彩蛋）"
+	else:
+		if cidx >= 7:
+			own_val = 9
+			own_text = "攻击 +9（高阶）"
+		elif cidx >= 4:
+			own_val = 5
+			own_text = "攻击 +5（中阶）"
+	if c.has("own_key"):
+		own_key = str(c["own_key"])
+		own_val = int(c.get("own_val", 0))
+		own_text = str(c.get("own_text", own_text))
 	return {
 		"id": id, "name": str(c.get("name", "")), "quality": CARD_QUALITY,
+		"no_slot": bool(c.get("no_slot", false)),
+		"trigger": str(c.get("trigger", "")), "trigger_val": float(c.get("trigger_val", 0.0)),
+		"cond": c.get("cond", {}), "risk": c.get("risk", {}),
 		"series": sid, "label": str(s.get("name", "")),
-		"tier": -1, "idx": 0, "own_key": "", "own_val": 0,
-		"own_text": "系列卡", "set_id": "", "set_size": 0,
-		"combo_name": "", "combo_text": "", "trigger": "",
+		"tier": -1, "idx": 0, "own_key": own_key, "own_val": own_val,
+		"own_text": own_text, "set_id": "", "set_size": 0,
+		"combo_name": "", "combo_text": "",
 		"combo_key": "", "combo_val": 0, "entry": true, "unlock_ids": [], "art": card_art(id),
 		"rarity": str(c.get("rarity", "normal")), "mp_only": bool(c.get("mp_only", false)),
 	}

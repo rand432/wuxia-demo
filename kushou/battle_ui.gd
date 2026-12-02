@@ -336,6 +336,7 @@ var _hp_lb: Label
 var _wen := 0
 var _kills := 0
 var _series_kills_run := {}   # 时空裂缝：本局各系列击杀累计（局末落盘）
+var _series_trigs: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
 var _crystal := 100
 var _crystal_lb: Label
 var _draw_paid := false
@@ -2719,6 +2720,12 @@ var _beat_seq := 0
 func _play_beat(title: String, sub: String, kind: String, sid := "", voice_id := "") -> void:
 	if _no_ui or _run_over:
 		return
+	# 彩蛋视频优先：assets/series/<线id>/video/<卡id>.ogv
+	if kind == "hidden" and sid != "" and voice_id != "":
+		var vp := _series_video(sid, voice_id)
+		if vp != "":
+			_play_video_beat(vp)
+			return
 	_beat_seq += 1
 	var seq := _beat_seq
 	if _beat_layer != null and is_instance_valid(_beat_layer):
@@ -2818,6 +2825,30 @@ func _series_sound(sid: String, voice_id: String, kind: String) -> String:
 			return alt
 	return ""
 
+func _series_video(sid: String, vid: String) -> String:
+	var p := SeriesData.video_path(sid, vid)
+	return p if ResourceLoader.exists(p) else ""
+
+# 彩蛋视频：全屏播放一次，播完或 6.5 秒兜底关闭
+func _play_video_beat(path: String) -> void:
+	var vs = load(path)
+	if vs == null:
+		return
+	var v := VideoStreamPlayer.new()
+	v.stream = vs
+	v.expand = true
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.z_index = 75
+	add_child(v)
+	v.play()
+	v.finished.connect(func() -> void:
+		if is_instance_valid(v):
+			v.queue_free())
+	var t := get_tree().create_timer(6.5)
+	t.timeout.connect(func() -> void:
+		if is_instance_valid(v):
+			v.queue_free())
+
 func _beat_close(seq: int) -> void:
 	if seq != _beat_seq:
 		return
@@ -2851,7 +2882,7 @@ func _note_series_kills(n: int) -> void:
 		var got := SeriesProgress.roll_hidden(sid, randf())
 		if got != "":
 			_toast("彩蛋！" + got)
-			_play_beat("彩蛋", got, "hidden")
+			_play_beat("彩蛋", got, "hidden", sid, SeriesData.hidden_card_id(sid, got))
 
 # 局末落盘：解锁 toast / 彩蛋判定已在击杀时就地播过，这里只写盘
 # 失败累计：未完成的线连败 3 次 → 开启暗线（走岔）
@@ -3411,6 +3442,7 @@ func _toast_card(name: String, quality: int, tail: String) -> void:
 	_toast("[color=#" + col + "]" + name + "[/color]　" + tail)
 
 func _process(_delta: float) -> void:
+	_series_tick(_delta)
 	if _run_over:
 		_tick_fly(_delta)
 		_tick_pulses(_delta)
@@ -3645,6 +3677,7 @@ func _on_core_kill(n: int) -> void:
 		kn = n
 	_kills += kn
 	_note_series_kills(kn)   # 时空裂缝：系列线击杀累计（局末落盘）
+	_series_on_kill(kn)      # 系列卡：每 N 杀触发器
 	_qc("kill", kn)
 	if _kill_lb != null:
 		_kill_lb.text = str(_kills)
@@ -6350,6 +6383,82 @@ func _own_text(s: Dictionary) -> String:
 	if float(s.get("exp_pct", 0.0)) > 0: arr.append("杀怪数 +" + str(int(s["exp_pct"])) + "%")
 	return " · ".join(PackedStringArray(arr))
 
+# 系列卡自身数值：单张直接结算（atk/hp 必有键，其余按 own_key）
+func _apply_series_own(c: Dictionary) -> void:
+	var k := str(c.get("own_key", ""))
+	if k == "":
+		return
+	var d := {"atk": 0.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0}
+	d[k] = float(c.get("own_val", 0))
+	_apply_own(d)
+
+# ---------------- 系列卡触发器 ----------------
+func _series_register(c: Dictionary) -> void:
+	var trig := str(c.get("trigger", ""))
+	if trig == "" or _core == null:
+		return
+	_series_trigs.append({
+		"kind": trig, "val": maxf(1.0, float(c.get("trigger_val", 1.0))),
+		"key": str(c.get("own_key", "")), "amount": float(c.get("own_val", 0.0)),
+		"cond": c.get("cond", {}), "fired": false,
+		"t": 0.0, "kills": 0, "wave": int(_core.wave),
+	})
+	# 风险卡：立即结算代价
+	var risk: Dictionary = c.get("risk", {})
+	if not risk.is_empty() and _core != null:
+		if risk.has("self_hp_pct"):
+			var mx := maxf(1.0, float(_core.hero.get("hp_max", 1.0)))
+			var cur := float(_core.hero.get("hp", mx))
+			_core.hero["hp"] = maxf(1.0, cur - mx * float(risk["self_hp_pct"]) / 100.0)
+		if risk.has("enemy_add_pct"):
+			_core.foe_mul *= 1.0 + float(risk["enemy_add_pct"]) / 100.0
+
+func _series_tick(dt: float) -> void:
+	if _series_trigs.is_empty() or _run_over or _core == null:
+		return
+	var wave_now := int(_core.wave)
+	var keep: Array = []
+	for tr_v in _series_trigs:
+		var tr: Dictionary = tr_v
+		var kind := str(tr.get("kind", ""))
+		if kind == "every_sec":
+			tr["t"] = float(tr["t"]) + dt
+			if float(tr["t"]) >= float(tr["val"]):
+				tr["t"] = float(tr["t"]) - float(tr["val"])
+				_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+		elif kind == "delayed":
+			tr["t"] = float(tr["t"]) + dt
+			if float(tr["t"]) >= float(tr["val"]):
+				_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+				continue
+		elif kind == "condition":
+			if not bool(tr.get("fired", false)) and _core != null:
+				var cm: Dictionary = tr.get("cond", {})
+				var mx := maxf(1.0, float(_core.hero.get("hp_max", 1.0)))
+				var ratio := float(_core.hero.get("hp", mx)) / mx
+				if cm.has("hp_below") and ratio < float(cm["hp_below"]):
+					_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+					tr["fired"] = true
+		elif kind == "every_wave":
+			if wave_now != int(tr["wave"]):
+				tr["wave"] = wave_now
+				_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+		keep.append(tr)
+	_series_trigs = keep
+
+func _series_on_kill(n: int) -> void:
+	if n <= 0 or _series_trigs.is_empty() or _run_over:
+		return
+	for tr_v in _series_trigs:
+		var tr: Dictionary = tr_v
+		if str(tr.get("kind", "")) != "on_kill":
+			continue
+		tr["kills"] = int(tr["kills"]) + n
+		var need := maxi(1, int(tr["val"]))
+		while int(tr["kills"]) >= need:
+			tr["kills"] = int(tr["kills"]) - need
+			_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+
 func _apply_own(s: Dictionary) -> void:
 	_stats["atk"] = float(_stats["atk"]) + float(s["atk"])
 	# v6: def removed
@@ -6551,6 +6660,20 @@ func _add_card(id: String) -> void:
 	if _run_over:
 		return
 	if not _card_db.has(id) or _acquired.has(id): return
+	var c0: Dictionary = _card_db[id]
+	# 秘传卡：不占格，抽到即吞噬（格子满了也能拿）
+	if bool(c0.get("no_slot", false)):
+		_choice_fx("draw")
+		_qc("draw", 1)
+		_pool.erase(id)
+		_acquired[id] = true
+		_apply_series_own(c0)
+		_series_register(c0)
+		_toast("秘传 · " + str(c0["name"]) + " 已吞噬")
+		_draw_paid = false
+		_show_draw(false)
+		_refresh_deck()
+		return
 	if _cards.size() >= 10:
 		_toast("卡组已满（10 格）")
 		return
@@ -6589,6 +6712,10 @@ func _add_card(id: String) -> void:
 	_pool.erase(id)
 	_cards.append(id)
 	_acquired[id] = true
+	# 系列卡：入组即结算自身数值（不靠成套）
+	if str(c.get("series", "")).begins_with("ip_"):
+		_apply_series_own(c)
+		_series_register(c)
 	if bool(c.get("entry", false)):
 		for uid in c.get("unlock_ids", []):
 			var us := str(uid)
