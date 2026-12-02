@@ -11,6 +11,7 @@ var emulate_window := false
 var fill_window := false
 var skill_id := ""
 var family_stars := -1
+var radius_add := 0.0
 var level := 6
 
 func _ready() -> void:
@@ -28,6 +29,7 @@ func _ready() -> void:
 		if arg.begins_with("--fill="): fill_window = arg.get_slice("=", 1) == "1"
 		if arg.begins_with("--skill="): skill_id = arg.get_slice("=", 1)
 		if arg.begins_with("--stars="): family_stars = int(arg.get_slice("=", 1))
+		if arg.begins_with("--radius-add="): radius_add = float(arg.get_slice("=", 1))
 		if arg.begins_with("--level="): level = int(arg.get_slice("=", 1))
 		if arg.begins_with("--size="):
 			var w := arg.get_slice("=", 1).split("x")
@@ -170,6 +172,9 @@ func _ready() -> void:
 			f["still"] = true
 		if skill_id in ["liuqingqing", "liuqingqing2"]:
 			core.hero["hp"] = float(core.hero["hp_max"]) * 0.45
+		if radius_add > 0.0:
+			node._anc_mod["liuqingqing"] = {"aura": 1.0, "radius_add": radius_add}
+			node._anc_mod["mingzhu"] = {"radius_add": radius_add}
 		if skill_id == "mingzhu":
 			node._draw_charge = 1
 			node._pick_god("mingzhu")
