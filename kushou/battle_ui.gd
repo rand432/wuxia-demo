@@ -357,7 +357,10 @@ var _proto_dp_stacks := 0
 var _proto_wc_wave := 0
 var _proto_xj := false
 var _proto_xj_stacks := 0
-var _proto_ys_marks: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
+var _proto_ys_marks: Array = []
+var _proto_ygo_mats: Array = []
+var _proto_jojo := false
+var _proto_jojo_done := false   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
 const PARTNER_CARD_ID := "ip_bk_hero2"
 const PARTNER_FOE_RANGE := 230.0
 var _partner_stage := 0
@@ -7294,6 +7297,24 @@ func _add_card(id: String) -> void:
 		elif id == "ip_hy_c1":
 			_proto_hy_clone = true
 			_toast("影分身 · 每新波追加一击")
+		elif id in ["ip_yx_c1", "ip_yx_c2"]:
+			if not id in _proto_ygo_mats:
+				_proto_ygo_mats.append(id)
+			if _proto_ygo_mats.size() >= 2:
+				_proto_ygo_mats.clear()
+				for cid in _cards.duplicate():
+					if str(cid) in ["ip_yx_c1", "ip_yx_c2"]:
+						_cards.erase(cid)
+						_acquired.erase(str(cid))
+						break
+				_apply_own({"atk": 4.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+				_toast("召唤 · 释放一格并攻击 +4")
+		elif id in ["ip_jj_t1", "ip_jj_t2"]:
+			_proto_jojo = true
+			if not _proto_jojo_done:
+				_proto_jojo_done = true
+				_apply_own({"atk": 5.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+				_toast("替身 · 攻击 +5")
 		elif id in ["ip_xj_c1", "ip_xj_t1"]:
 			_proto_xj = true
 			_toast("剑势 · 施法蓄势")
