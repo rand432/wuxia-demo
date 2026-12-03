@@ -343,6 +343,9 @@ var _hp_lb: Label
 var _wen := 0
 var _kills := 0
 var _series_kills_run := {}   # 时空裂缝：本局各系列击杀累计（局末落盘）
+var _series_ultimates_run := {}
+var _series_eggs_run := {}
+var _series_defeat_pending := false
 var _series_trigs: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
 const PARTNER_CARD_ID := "ip_bk_hero2"
 const PARTNER_FOE_RANGE := 230.0
@@ -2481,6 +2484,7 @@ func _refresh_deck() -> void:
 			s.art = null
 			s.card_name = ""
 			s.queue_redraw()
+	_refresh_draw_tile()
 
 func _pick_card(id: String) -> void:
 	if id == "" or not _card_db.has(id): return
@@ -3010,40 +3014,41 @@ func _note_series_kills(n: int) -> void:
 			# 同批跨过多章时只弹第一张章名卡，每章都保留独立的彩蛋机会。
 			if i == before:
 				_play_beat(line_name, chapter_name, "chapter", sid, str(chapter.get("id", "")))
-			if i == chs.size() - 1 and SeriesProgress.grant_ultimate(sid):
+			if i == chs.size() - 1 and not SeriesProgress.is_finished(sid) and not _series_ultimates_run.has(sid):
+				_series_ultimates_run[sid] = true
 				var ult := str(SeriesData.series(sid).get("ultimate", ""))
 				_toast("%s · 明线完成：%s" % [line_name, ult])
 				_play_line_end(sid)
-			var got := SeriesProgress.roll_hidden(sid, randf(), SeriesProgress.is_finished(sid) or SeriesProgress.is_dark(sid))
+			var pending: Array = _series_eggs_run.get(sid, [])
+			var allow_secret := SeriesProgress.is_finished(sid) or _series_ultimates_run.has(sid) or SeriesProgress.is_dark(sid)
+			var got := SeriesProgress.pick_hidden(sid, randf(), allow_secret, pending)
 			if got != "":
+				pending.append(got)
+				_series_eggs_run[sid] = pending
 				var ex_cid := SeriesData.hidden_card_id(sid, got)
 				_toast("彩蛋！" + got)
 				_apply_ex_hidden(sid, ex_cid)
 				_play_beat("彩蛋", got, "hidden", sid, ex_cid)
 
-# 局末落盘：解锁 toast / 彩蛋判定已在击杀时就地播过，这里只写盘
-# 失败累计：未完成的线连败 3 次 → 开启暗线（走岔）
-func _note_series_defeat() -> void:
-	if not SeriesProgress.crack_open:
-		return
-	for sid_v in SeriesProgress.unlocked.keys():
-		var sid := str(sid_v)
-		if not SeriesProgress.is_unlocked(sid) or SeriesProgress.is_finished(sid):
-			continue
-		if SeriesProgress.note_fail(sid):
+# 胜败结算统一保存系列快照。主动弃局让本次暂存随战斗场景释放。
+func _flush_series_kills() -> Error:
+	var dark_before := SeriesProgress.dark
+	var err := SeriesProgress.commit_run(_series_kills_run, _series_ultimates_run, _series_eggs_run, _series_defeat_pending)
+	if err != OK:
+		return err
+	for sid in SeriesProgress.dark:
+		if bool(SeriesProgress.dark[sid]) and not bool(dark_before.get(sid, false)):
 			_toast("%s · 暗线开启" % str(SeriesData.series(sid).get("name", "")))
-
-func _flush_series_kills() -> void:
-	if _series_kills_run.is_empty():
-		return
-	for sid_v in _series_kills_run.keys():
-		SeriesProgress.add_kills(str(sid_v), int(_series_kills_run[sid_v]))
 	_series_kills_run.clear()
+	_series_ultimates_run.clear()
+	_series_eggs_run.clear()
+	_series_defeat_pending = false
+	return OK
 
 func _roll_draw() -> void:
 	var cands: Array = []
 	for id_v in _pool:
-		if _family_card_allowed(str(id_v)):
+		if _draw_entry_available(str(id_v)):
 			cands.append(id_v)
 	# 第三关暗抬危途线：危险卡在抽卡池里权重 ×2，玩家更容易摸到增怪/挑战收益
 	if LevelState.current_level == 3:
@@ -3085,14 +3090,14 @@ func _roll_draw() -> void:
 	var shiny_id := ""
 	for pid_v in _pool:
 		var pid := str(pid_v)
-		if pid.begins_with("shiny_"):
+		if pid.begins_with("shiny_") and _draw_entry_available(pid):
 			shiny_id = pid
 			break
 	if shiny_id != "" and randf() < 0.80:
 		cands.erase(shiny_id)
 		cands.push_front(shiny_id)
 	# 第四关：第二组家传后，下一手必出其中一位请神的炫彩卡
-	if _family_shiny_ready:
+	if _family_shiny_ready and _cards.size() < 10:
 		_family_shiny_ready = false
 		_family_shiny_done = true
 		var sids: Array = []
@@ -3174,11 +3179,29 @@ func _update_crystal() -> void:
 func _draw_cost() -> int:
 	return mini(20 + _draw_paid_count, 25)
 
+func _draw_entry_available(id: String) -> bool:
+	if _acquired.has(id) or not _family_card_allowed(id):
+		return false
+	var card: Dictionary = _card_db[id]
+	return _cards.size() < 10 or bool(card.get("no_slot", false))
+
+func _draw_pool_has_choice() -> bool:
+	for id_v in _pool:
+		if _draw_entry_available(str(id_v)):
+			return true
+	return false
+
+func _draw_unavailable_hint() -> String:
+	return "卡组已满（10 格），先腾出卡位" if _cards.size() >= 10 and not _pool.is_empty() else "本局卡池已空"
+
 func _refresh_draw_tile() -> void:
 	if _draw_tile == null:
 		return
-	var available := _draw_paid or (_crystal >= _draw_cost() and not _pool.is_empty())
+	var has_choice := _draw_paid or _draw_pool_has_choice()
+	var available := _draw_paid or (_crystal >= _draw_cost() and has_choice)
 	var subtitle := "继续选卡" if _draw_paid else "%d 灵晶" % _draw_cost()
+	if not has_choice and _cards.size() >= 10 and not _pool.is_empty():
+		subtitle = "先腾卡位"
 	if _draw_tile.hot != available or _draw_tile.sub != subtitle:
 		_draw_tile.hot = available
 		_draw_tile.sub = subtitle
@@ -3189,9 +3212,9 @@ func _show_draw(v: bool) -> void:
 		return
 	if v:
 		if not _draw_paid:
-			if _pool.is_empty():
+			if not _draw_pool_has_choice():
 				MenuUI.Motion.reject_button(_draw_tile)
-				_toast("本局卡池已空")
+				_toast(_draw_unavailable_hint())
 				return
 			var cost := _draw_cost()
 			if _crystal < cost:
@@ -3234,14 +3257,14 @@ func _on_draw_pick(card: DrawCard) -> void:
 	if _draw_anim or card == null or not _draw_cards.has(card) or card.data.is_empty(): return
 	var id := str(card.data.get("_id", ""))
 	if id == "": return
-	if _cards.size() >= 10:
-		_toast("卡组已满（10 格）")
+	if not _draw_entry_available(id):
+		_toast("卡组已满（10 格），先腾出卡位" if _cards.size() >= 10 else "这张卡当前不可领取")
 		return
 	_dbg_draws += 1
 	_act("draw", id)
 	_draw_anim = true
 	var target: Vector2 = card.position
-	if not _slots.is_empty():
+	if not _slots.is_empty() and not bool(card.data.get("no_slot", false)):
 		var slot: CardSlot = _slots[_cards.size() % _slots.size()]
 		_page = _cards.size() / _slots.size()
 		_refresh_deck()
@@ -3261,8 +3284,8 @@ func _refresh_draw_btn() -> void:
 func _on_refresh() -> void:
 	_act("refresh_draw")
 	if _run_over or _draw_anim or not _draw_paid or _draw_layer == null or not _draw_layer.visible: return
-	if _pool.is_empty():
-		_toast("卡池已空，没法刷新")
+	if not _draw_pool_has_choice():
+		_toast(_draw_unavailable_hint())
 		return
 	var paid := true
 	if _draw_free > 0:
@@ -4081,6 +4104,9 @@ func _save_result() -> Error:
 	var err := SaveFile.recover()
 	if err != OK:
 		return err
+	err = _flush_series_kills()
+	if err != OK:
+		return err
 	if _chapter_reward_staged:
 		ChapterProgress.invalidate_cache()
 		_chapter_reward_staged = false
@@ -4145,9 +4171,7 @@ func _end_run(win: bool) -> void:
 	if _run_over:
 		return
 	_legend_clear_mark()
-	_flush_series_kills()
-	if not win:
-		_note_series_defeat()
+	_series_defeat_pending = not win and SeriesProgress.crack_open
 	_clear_merge_fx()
 	_clear_skill_motion()
 	if _core != null:
@@ -4159,11 +4183,11 @@ func _end_run(win: bool) -> void:
 			_chapter_rewards = ChapterLevels.clear_rewards(LevelState.chapter_run, LevelState.chapter_level)
 		else:
 			_unrecorded_clear_level = LevelState.current_level
-		_result_save_pending = _save_result() != OK
 		# 局内文钱不结转：局外是局外（首通奖励单独发，见 _grant_first_clear）。
 		if OS.get_environment("DSH_DEBUG") != "":
 			print("[RUN] lv=", LevelState.current_level, " wave=", _max_wave, " kills=", _kills,
 				" wen=", _wen, " crystal=", _crystal)
+	_result_save_pending = _save_result() != OK
 	_run_over = true
 	_close_beat_video()
 	_beat_close(_beat_seq)

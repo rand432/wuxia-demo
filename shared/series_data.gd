@@ -283,9 +283,9 @@ const SERIES_CARDS := {
 	"ip_xy_r4": {"name": "人参果", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 8, "trigger": "every_wave", "own_text": "每波气血 +8（人参果）"},
 	"ip_xy_k3": {"name": "妖风", "series": "ip_xiyou", "rarity": "normal", "own_key": "gold_pct", "own_val": 6, "risk": {"enemy_add_pct": 20}, "own_text": "文钱 +6%，怪物 ×1.2（妖风）"},
 	"ip_xy_k4": {"name": "紧箍咒·头痛", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 8, "risk": {"self_hp_pct": 6}, "own_text": "攻击 +8，扣 6% 血（紧箍）"},
-	"ip_xy_m4": {"name": "筋斗云·瞬移", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 2, "own_text": "攻击 +2（瞬移，不占格）"},
-	"ip_xy_m5": {"name": "变化术", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 10, "own_text": "气血 +10（变化，不占格）"},
-	"ip_xy_m6": {"name": "分身法", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 3, "own_text": "攻击 +3（分身，不占格）"},
+	"ip_xy_m4": {"name": "筋斗云·瞬移", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 2, "own_text": "攻击 +2"},
+	"ip_xy_m5": {"name": "变化术", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 10, "own_text": "气血 +10"},
+	"ip_xy_m6": {"name": "分身法", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 3, "own_text": "攻击 +3"},
 	"ip_xy_hero14": {"name": "金角大王", "series": "ip_xiyou", "rarity": "normal", "own_key": "mp", "own_val": 20, "own_text": "内力 +20（紫金红葫芦）"},
 	"ip_xy_hero15": {"name": "银角大王", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 6, "own_text": "攻击 +6（羊脂玉净瓶）"},
 	"ip_xy_hero16": {"name": "黄风怪", "series": "ip_xiyou", "rarity": "normal", "own_key": "atk", "own_val": 7, "risk": {"enemy_add_pct": 10}, "own_text": "攻击 +7，怪物 ×1.1（三昧神风）"},
@@ -313,9 +313,9 @@ const SERIES_CARDS := {
 	"ip_xy_r2": {"name": "紧箍咒·定身", "series": "ip_xiyou", "rarity": "normal", "own_key": "hp", "own_val": 5, "trigger": "every_sec", "trigger_val": 15, "own_text": "每 15 秒气血 +5"},
 	"ip_hy_r1": {"name": "查克拉提炼", "series": "ip_huoying", "rarity": "normal", "own_key": "atk", "own_val": 1, "trigger": "on_kill", "trigger_val": 20, "own_text": "每 20 杀攻击 +1"},
 	"ip_cq_r1": {"name": "爆装", "series": "ip_chuanqi", "rarity": "normal", "own_key": "gold_pct", "own_val": 1, "trigger": "on_kill", "trigger_val": 15, "own_text": "每 15 杀文钱 +1%"},
-	"ip_xy_m1": {"name": "三星洞学艺", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 2, "own_text": "攻击 +2（吞噬，不占格）"},
-	"ip_xy_m2": {"name": "铜头铁臂", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 15, "own_text": "气血 +15（吞噬，不占格）"},
-	"ip_xy_m3": {"name": "七十二变", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 20, "own_text": "气血 +20（吞噬，不占格）"},
+	"ip_xy_m1": {"name": "三星洞学艺", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "atk", "own_val": 2, "own_text": "攻击 +2"},
+	"ip_xy_m2": {"name": "铜头铁臂", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 15, "own_text": "气血 +15"},
+	"ip_xy_m3": {"name": "七十二变", "series": "ip_xiyou", "rarity": "normal", "no_slot": true, "own_key": "hp", "own_val": 20, "own_text": "气血 +20"},
 	"ip_xy_mp1": {"name": "紧箍咒·定心", "series": "ip_xiyou", "rarity": "normal", "mp_only": true, "aura": true},
 	"ip_xy_mp2": {"name": "齐天大圣令", "series": "ip_xiyou", "rarity": "normal", "mp_only": true, "aura": true},
 	"ip_xy_mp3": {"name": "七十二变·替身", "series": "ip_xiyou", "rarity": "normal", "mp_only": true, "aura": true},
@@ -609,7 +609,8 @@ static func card_entry(id: String) -> Dictionary:
 	var trigger := str(c.get("trigger", ""))
 	var risk: Dictionary = c.get("risk", {})
 	var art := card_art(id)
-	var card_type := "系列卡"
+	var no_slot := bool(c.get("no_slot", false))
+	var card_type := "免占格" if no_slot else "系列卡"
 	if not risk.is_empty():
 		card_type = "风险卡"
 		if art.is_empty():
@@ -618,14 +619,16 @@ static func card_entry(id: String) -> Dictionary:
 		card_type = "触发卡"
 		if art.is_empty():
 			art = TRIGGER_CARD_ART
+	elif no_slot and art.is_empty():
+		art = "res://assets/gen/cards/card_wind.png"
 	return {
 		"id": id, "name": str(c.get("name", "")), "quality": CARD_QUALITY,
-		"no_slot": bool(c.get("no_slot", false)),
+		"no_slot": no_slot,
 		"trigger": trigger, "trigger_val": float(c.get("trigger_val", 0.0)),
 		"cond": c.get("cond", {}), "risk": risk,
 		"series": sid, "label": str(s.get("name", "")),
 		"series_caption": "%s · %s" % [card_type, rarity_label(id)],
-		"series_hint": str(c.get("series_hint", s.get("name", ""))),
+		"series_hint": str(c.get("series_hint", "领取即吞噬" if no_slot else s.get("name", ""))),
 		"tier": -1, "idx": 0, "own_key": own_key, "own_val": own_val,
 		"own_text": own_text, "set_id": "", "set_size": 0,
 		"combo_name": "", "combo_text": "",

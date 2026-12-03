@@ -38,7 +38,7 @@ static func ensure_loaded() -> void:
 	dark = cfg.get_value("series", "dark", {}) as Dictionary
 	crack_shown = bool(cfg.get_value("series", "crack_shown", false))
 
-static func save() -> Error:
+static func save(require_immediate := false) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("series", "kills", kills)
 	cfg.set_value("series", "done", done)
@@ -49,7 +49,7 @@ static func save() -> Error:
 	cfg.set_value("series", "fails", fails)
 	cfg.set_value("series", "dark", dark)
 	cfg.set_value("series", "crack_shown", crack_shown)
-	return SaveFile.write(cfg, SAVE_PATH)
+	return SaveFile.write(cfg, SAVE_PATH, require_immediate)
 
 static func reset() -> void:
 	kills = {}
@@ -125,11 +125,15 @@ static func note_fail(sid: String) -> bool:
 	ensure_loaded()
 	if is_finished(sid) or is_dark(sid):
 		return false
+	var opened := _accumulate_fail(sid)
+	save()
+	return opened
+
+static func _accumulate_fail(sid: String) -> bool:
 	fails[sid] = int(fails.get(sid, 0)) + 1
 	var opened := int(fails[sid]) >= 3
 	if opened:
 		dark[sid] = true
-	save()
 	return opened
 
 static func series_kills(sid: String) -> int:
@@ -140,6 +144,44 @@ static func add_kills(sid: String, n: int) -> void:
 	ensure_loaded()
 	kills[sid] = int(kills.get(sid, 0)) + maxi(0, n)
 	save()
+
+# 一局的击杀、终极和彩蛋是同一份快照。失败时保留原缓存，等战斗重试。
+static func commit_run(delta: Dictionary, ultimates: Dictionary, eggs: Dictionary, defeated: bool) -> Error:
+	if delta.is_empty() and ultimates.is_empty() and eggs.is_empty() and not defeated:
+		return OK
+	ensure_loaded()
+	var old_kills := kills
+	var old_finished := finished
+	var old_hidden := hidden
+	var old_fails := fails
+	var old_dark := dark
+	kills = kills.duplicate()
+	finished = finished.duplicate()
+	hidden = hidden.duplicate(true)
+	fails = fails.duplicate()
+	dark = dark.duplicate()
+	for sid in delta:
+		kills[sid] = int(kills.get(sid, 0)) + maxi(0, int(delta[sid]))
+	for sid in ultimates:
+		finished[sid] = true
+	for sid in eggs:
+		var owned: Array = hidden.get(sid, [])
+		for egg in eggs[sid]:
+			if not owned.has(egg):
+				owned.append(egg)
+		hidden[sid] = owned
+	if defeated:
+		for sid in unlocked:
+			if is_unlocked(sid) and not is_finished(sid) and not is_dark(sid):
+				_accumulate_fail(sid)
+	var err := save(true)
+	if err != OK:
+		kills = old_kills
+		finished = old_finished
+		hidden = old_hidden
+		fails = old_fails
+		dark = old_dark
+	return err
 
 # 当前解锁到第几个线章（1..N）
 static func chapter_count(sid: String) -> int:
@@ -201,19 +243,23 @@ static func note_hidden(sid: String, name: String) -> void:
 # 彩蛋判定：line_n 为 0..1 的掷值；命中（<0.03）返回获得的彩蛋名，否则空串。
 # 只从该线尚未获得的彩蛋里抽。战斗以每个新解锁线章为一次判定。
 static func roll_hidden(sid: String, roll: float, allow_secret := false) -> String:
+	var pick := pick_hidden(sid, roll, allow_secret)
+	if not pick.is_empty():
+		note_hidden(sid, pick)
+	return pick
+
+static func pick_hidden(sid: String, roll: float, allow_secret := false, pending: Array = []) -> String:
 	ensure_loaded()
 	if roll >= 0.03:
 		return ""
 	var pool: Array = []
 	for n_v in SD.series(sid).get("hidden", []):
 		var nm := str(n_v)
-		if (hidden.get(sid, []) as Array).has(nm):
+		if pending.has(nm) or (hidden.get(sid, []) as Array).has(nm):
 			continue
 		if not allow_secret and SD.egg_kind(SD.hidden_card_id(sid, nm)) == "隐藏":
 			continue
 		pool.append(nm)
 	if pool.is_empty():
 		return ""
-	var pick := str(pool[randi() % pool.size()])
-	note_hidden(sid, pick)
-	return pick
+	return str(pool[randi() % pool.size()])

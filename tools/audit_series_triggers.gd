@@ -42,6 +42,7 @@ func _run():
 	_audit_chapter_rolls()
 	_audit_opening_pool()
 	_audit_wave_triggers()
+	await _audit_series_settlement()
 	print("[SERIES] atk=%f" % b._stats["atk"])
 	print("PASS: series triggers" if fails.is_empty() else "FAIL: "+str(fails))
 	quit(0 if fails.is_empty() else 1)
@@ -223,6 +224,87 @@ func _audit_wave_triggers() -> void:
 func _advance_test_wave(battle) -> void:
 	battle._core._wave_spawned = battle._core._wave_quota
 	battle._schedule_tick(battle._wave_interval())
+
+func _audit_series_settlement() -> void:
+	const SID := "ip_xiyou"
+	var egg_seed := 0
+	while egg_seed < 1000:
+		seed(egg_seed)
+		if randf() < 0.03:
+			break
+		egg_seed += 1
+	_check("彩蛋命中种子存在", egg_seed < 1000)
+	LS.first_clear["9"] = true
+	LS.first_clear["6"] = false
+	LS.chapter_run = 1
+	LS.current_level = 6
+	SeriesProgress.reset()
+	SeriesProgress.unlocked[SID] = true
+	SeriesProgress.seen[SID] = true
+	SeriesProgress.crack_shown = true
+	SeriesProgress.kills[SID] = 538
+	SeriesProgress.fails[SID] = 2
+	_check("写入旧线章进度", SeriesProgress.save() == OK)
+	for earned in [1, 2]:
+		var replay = await _settlement_battle()
+		var attack: float = replay._stats["atk"]
+		seed(egg_seed)
+		replay._note_series_kills(earned)
+		_check("本局击杀暂存，跨阈值时彩蛋已在局内生效",
+			SeriesProgress.series_kills(SID) == 538 and not SeriesProgress.is_finished(SID)
+			and SeriesProgress.hidden.get(SID, []).is_empty()
+			and replay._series_eggs_run.has(SID) == (earned == 2)
+			and (float(replay._stats["atk"]) > attack) == (earned == 2))
+		replay._quit()
+		await scene_changed
+		var cfg := ConfigFile.new()
+		_check("弃局后击杀、终极、彩蛋和败退次数同时不变",
+			cfg.load(SeriesProgress.SAVE_PATH) == OK and cfg.get_value("series", "kills", {}).get(SID) == 538
+			and not cfg.get_value("series", "finished", {}).get(SID, false)
+			and cfg.get_value("series", "hidden", {}).get(SID, []).is_empty()
+			and cfg.get_value("series", "fails", {}).get(SID) == 2)
+
+	var battle = await _settlement_battle()
+	seed(egg_seed)
+	battle._note_series_kills(2)
+	var tmp := ProjectSettings.globalize_path(SeriesProgress.SAVE_PATH + ".tmp")
+	_check("注入隔离存档写入失败", DirAccess.make_dir_absolute(tmp) == OK)
+	battle._end_run(true)
+	battle._leave_result(false)
+	_check("保存失败时保留结算与待保存内容",
+		current_scene == battle and battle._result_save_pending and battle._series_kills_run.get(SID) == 2
+		and SeriesProgress.series_kills(SID) == 538 and not SeriesProgress.is_finished(SID)
+		and not bool(LS.first_clear.get("6", false)))
+	_check("恢复隔离存档写入", DirAccess.remove_absolute(tmp) == OK)
+	_check("恢复后可保存，重复结算仍只记一份", battle._try_save_result_before_exit() and battle._try_save_result_before_exit())
+	var saved := ConfigFile.new()
+	_check("击杀、终极、彩蛋同一份磁盘快照",
+		saved.load(SeriesProgress.SAVE_PATH) == OK and saved.get_value("series", "kills", {}).get(SID) == 540
+		and bool(saved.get_value("series", "finished", {}).get(SID, false))
+		and saved.get_value("series", "hidden", {}).get(SID, []).size() == 1
+		and bool(LS.first_clear.get("6", false)))
+	battle._leave_result(false)
+	await scene_changed
+
+	const OTHER := "ip_chuanqi"
+	SeriesProgress.unlocked[OTHER] = true
+	SeriesProgress.seen[OTHER] = true
+	SeriesProgress.fails[OTHER] = 2
+	battle = await _settlement_battle()
+	battle._note_series_kills(1)
+	battle._end_run(false)
+	_check("败退保存击杀和第三次失败，重复保存不再计次",
+		battle._try_save_result_before_exit() and SeriesProgress.is_dark(OTHER)
+		and SeriesProgress.fails.get(OTHER) == 3 and SeriesProgress.series_kills(OTHER) == 1)
+
+func _settlement_battle():
+	change_scene_to_packed(Battle)
+	await scene_changed
+	var battle = current_scene
+	battle.set_process(false)
+	battle._core.set_process(false)
+	battle._no_ui = true
+	return battle
 
 func _check(n:String,ok:bool):
 	print(("[SERIES] PASS " if ok else "[SERIES] FAIL ")+n); if not ok: fails.append(n)
