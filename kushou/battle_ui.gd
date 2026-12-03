@@ -350,7 +350,11 @@ var _series_trigs: Array = []
 var _proto_sg_parts: Array = []
 var _proto_hy_clone := false
 var _proto_hy_uses := 0
-var _proto_hy_last_wave := 0   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
+var _proto_hy_last_wave := 0
+var _proto_wc := false
+var _proto_dp := false
+var _proto_dp_stacks := 0
+var _proto_wc_wave := 0   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
 const PARTNER_CARD_ID := "ip_bk_hero2"
 const PARTNER_FOE_RANGE := 230.0
 var _partner_stage := 0
@@ -2287,6 +2291,7 @@ func _curio_on_cold_expired(tgt: Dictionary) -> void:
 	tgt.erase("cold_boom")
 	if _core == null:
 		return
+	_proto_on_skill()
 	var epoch: int = _core._enemy_attack_epoch
 	if not _skill_batch_active(epoch) or not _core.foes.has(tgt):
 		return
@@ -7194,6 +7199,18 @@ func _proto_tick() -> void:
 	if _run_over or _core == null:
 		return
 	var w := int(_core.wave)
+	if _proto_wc and w != _proto_wc_wave and not _core.foes.is_empty():
+		var frozen := 0
+		for f_v in _core.foes:
+			var f: Dictionary = f_v
+			if float(f.get("dying", 0.0)) > 0.0:
+				continue
+			f["cold"] = maxf(float(f.get("cold", 0.0)), 2.0)
+			frozen += 1
+			if frozen >= 2:
+				break
+		_toast("霜域 · 冻结前排 %d" % frozen)
+	_proto_wc_wave = w
 	if _proto_hy_clone and w != _proto_hy_last_wave and _proto_hy_uses < 3:
 		_proto_hy_uses += 1
 		_apply_own({"atk": 2.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
@@ -7274,6 +7291,12 @@ func _add_card(id: String) -> void:
 		elif id == "ip_hy_c1":
 			_proto_hy_clone = true
 			_toast("影分身 · 每新波追加一击")
+		elif id == "ip_wow_k1":
+			_proto_wc = true
+			_toast("霜域 · 新波冻结前排")
+		elif id in ["ip_dp_c1", "ip_dp_t1"]:
+			_proto_dp = true
+			_toast("异火 · 每次施法蓄力")
 		_play_card_voice(id)
 		_maybe_play_hero_video(id)
 		if id == PARTNER_CARD_ID:
@@ -8132,6 +8155,13 @@ func _skill_level_bonus(aid: String) -> float:
 
 func _skill_batch_active(epoch: int) -> bool:
 	return not _run_over and _core != null and _core.running and epoch == _core._enemy_attack_epoch and float(_core.hero.get("hp", 0.0)) > 0.0
+
+func _proto_on_skill() -> void:
+	if not _proto_dp or _run_over:
+		return
+	_proto_dp_stacks += 1
+	_apply_own({"atk": 2.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+	_toast("异火 · 蓄力 %d" % _proto_dp_stacks)
 
 func _cast_skill(i: int) -> void:
 	if i < 0 or i >= _skills.size():
