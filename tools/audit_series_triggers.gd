@@ -2,6 +2,7 @@ extends SceneTree
 const Iso:=preload("res://tools/test_isolation.gd")
 const Battle:=preload("res://kushou/battle_ui.tscn")
 const LS:=preload("res://shared/level_state.gd")
+const ChapterLevels := preload("res://shared/chapter_levels.gd")
 const SeriesData := preload("res://shared/series_data.gd")
 const SeriesProgress := preload("res://shared/series_progress.gd")
 var b=null
@@ -43,6 +44,7 @@ func _run():
 	b._run_over=true; b._stats["atk"]=0.0; b._series_tick(20.0)
 	_check("结算后不触发", b._stats["atk"]==0.0)
 	_audit_chapter_rolls()
+	_audit_opening_pool()
 	print("[SERIES] atk=%f" % b._stats["atk"])
 	print("PASS: series triggers" if fails.is_empty() else "FAIL: "+str(fails))
 	quit(0 if fails.is_empty() else 1)
@@ -137,6 +139,38 @@ func _audit_chapter_rolls() -> void:
 	b._flush_series_kills()
 	_check("重复结算不重复累加线章击杀",
 		SeriesProgress.series_kills(SID) == 181 and SeriesProgress.chapter_count(SID) == 3)
+
+func _audit_opening_pool() -> void:
+	const CARD_ID := "ip_cq_t1"
+	LS.first_clear = {"9": true}
+	LS.max_unlocked = LS.LEVELS.size()
+	LS.current_level = 1
+	LS.chapter_run = 0
+	LS.waves_override = 0
+	SeriesProgress.reset()
+	SeriesProgress.unlocked["ip_chuanqi"] = true
+	var opening = Battle.instantiate()
+	opening.prepare_entry_art()
+	root.add_child(opening)
+	_check("裂缝已开时重玩首关仍只进基础成长卡",
+		SeriesProgress.crack_open and SeriesProgress.unlocked_cards("ip_chuanqi").has(CARD_ID)
+		and not opening._pool.is_empty()
+		and opening._pool.all(func(id) -> bool: return LS.card_allowed(str(id))))
+	var balance: int = opening._crystal
+	var cost: int = opening._draw_cost()
+	opening._show_draw(true)
+	_check("重玩首关正常付费首抽仍给基础成长卡",
+		opening._crystal == balance - cost and not opening._draw_cards.is_empty()
+		and opening._draw_cards.all(func(choice) -> bool: return LS.card_allowed(str(choice.data.get("_id", "")))))
+	opening.free()
+
+	ChapterLevels.configure_chapter_run(2, 1)
+	var formal = Battle.instantiate()
+	formal.prepare_entry_art()
+	root.add_child(formal)
+	_check("正式章的第一关仍可抽到传奇触发卡",
+		LS.chapter_run == 2 and LS.chapter_level == 1 and formal._pool.has(CARD_ID))
+	formal.free()
 
 func _check(n:String,ok:bool):
 	print(("[SERIES] PASS " if ok else "[SERIES] FAIL ")+n); if not ok: fails.append(n)

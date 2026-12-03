@@ -9,6 +9,7 @@ function Read-IsolationMarker([string]$projectDir) {
     $cfg = [IO.Path]::Combine($projectDir, 'project.godot')
     if (-not (Test-Path $cfg -ErrorAction SilentlyContinue)) { return '' }
     $text = [IO.File]::ReadAllText($cfg)
+    if ($text -notmatch '(?m)^config/use_custom_user_dir=true\r?$') { return '' }
     $m = [regex]::Match($text, 'config/custom_user_dir_name="wuxia-audits/([^/"]+)/wuxia-regression"')
     if ($m.Success) { return $m.Groups[1].Value }
     return ''
@@ -16,7 +17,7 @@ function Read-IsolationMarker([string]$projectDir) {
 
 if (-not $AuditRoot) {
     if (-not $RunId) { $RunId = [Guid]::NewGuid().ToString('N') }
-    if ($RunId -notmatch '^[A-Za-z0-9._-]+$') { Write-Output "ERROR: 非法运行编号: $RunId"; exit 6 }
+    if ($RunId -notmatch '^[A-Za-z0-9._-]*[A-Za-z0-9_-]$') { Write-Output "ERROR: 非法运行编号: $RunId"; exit 6 }
     $prep = & powershell -ExecutionPolicy Bypass -NoProfile -File (Join-Path $PSScriptRoot 'run_playthrough.ps1') -Godot $Godot -PrepareOnly -RunId $RunId -NoLink 2>&1 | Out-String
     $code = $LASTEXITCODE
     if ($code -ne 0) { Write-Output $prep.Trim(); Write-Output "ERROR: prepare 失败（exit=$code）"; exit $code }
@@ -32,6 +33,12 @@ if (-not $AuditRoot) {
     if (-not $markerRun) { Write-Output "ERROR: -AuditRoot 缺少隔离存档标记: $AuditRoot"; exit 8 }
     if ($RunId -and $RunId -ne $markerRun) { Write-Output "ERROR: -RunId 与隔离标记不一致: $RunId vs $markerRun"; exit 8 }
     $RunId = $markerRun
+}
+if ($RunId -notmatch '^[A-Za-z0-9._-]*[A-Za-z0-9_-]$' -or
+    (Split-Path -Parent ($AuditRoot.TrimEnd('\'))) -ne [IO.Path]::Combine($runsRoot, $RunId) -or
+    (Read-IsolationMarker $AuditRoot) -ne $RunId) {
+    Write-Output "ERROR: 隔离工程上级目录与运行编号不符: $AuditRoot"
+    exit 8
 }
 if (-not $ResultRoot) { $ResultRoot = [IO.Path]::Combine($runsRoot, $RunId, 'results') }
 $ResultRoot = [IO.Path]::GetFullPath($ResultRoot)
@@ -68,14 +75,16 @@ $names += 'merge_fx'
 $names += 'blade_trace'
 $names += 'draw_price'
 $names += 'gesture_branches'
+$names += 'series_triggers'
 if ($Only.Count -gt 0) { $names = $Only }
 $results = @()
-# 每个用例开始前清掉新增的跨局存档，避免用例之间互相污染（series.cfg / chapters.cfg）
-$auditUserDir = [IO.Path]::Combine($env:APPDATA, 'Godot', 'app_userdata', 'wuxia-audits', $RunId, 'wuxia-regression')
+# Godot 启用 custom_user_dir 时直接从 APPDATA 解析目录。
+$auditUserDir = [IO.Path]::Combine($env:APPDATA, 'wuxia-audits', $RunId, 'wuxia-regression')
+# 每个用例开始前清理本次隔离运行的系列和章节进度。
 foreach ($name in $names) {
     foreach ($cfgFile in @('series.cfg', 'chapters.cfg')) {
         $cfgPath = [IO.Path]::Combine($auditUserDir, $cfgFile)
-        if (Test-Path $cfgPath) { Remove-Item $cfgPath -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $cfgPath) { Remove-Item -LiteralPath $cfgPath -Force }
     }
     $logFile = [IO.Path]::Combine($ResultRoot, "$name.log")
     if (Test-Path $logFile) { Remove-Item $logFile -Force }

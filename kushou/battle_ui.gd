@@ -6051,7 +6051,7 @@ func _init_cards() -> void:
 	# 时空裂缝：打通九关后自动开启；开启即解锁第一条线（传奇）
 	SeriesProgress.crack_open = LevelState.crack_available()
 	SeriesProgress.ensure_first_line()
-	if SeriesProgress.crack_open:
+	if SeriesProgress.crack_open and not _is_opening_lesson():
 		_inject_series_cards()
 	_cards.clear()
 	_acquired.clear()
