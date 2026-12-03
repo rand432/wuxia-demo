@@ -354,7 +354,10 @@ var _proto_hy_last_wave := 0
 var _proto_wc := false
 var _proto_dp := false
 var _proto_dp_stacks := 0
-var _proto_wc_wave := 0   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
+var _proto_wc_wave := 0
+var _proto_xj := false
+var _proto_xj_stacks := 0
+var _proto_ys_marks: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
 const PARTNER_CARD_ID := "ip_bk_hero2"
 const PARTNER_FOE_RANGE := 230.0
 var _partner_stage := 0
@@ -7291,6 +7294,15 @@ func _add_card(id: String) -> void:
 		elif id == "ip_hy_c1":
 			_proto_hy_clone = true
 			_toast("影分身 · 每新波追加一击")
+		elif id in ["ip_xj_c1", "ip_xj_t1"]:
+			_proto_xj = true
+			_toast("剑势 · 施法蓄势")
+		elif id in ["ip_ys_c1", "ip_ys_c2"]:
+			if not id in _proto_ys_marks:
+				_proto_ys_marks.append(id)
+			if _proto_ys_marks.size() >= 2:
+				_apply_own({"atk": 5.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+				_toast("元素反应 · 攻击 +5")
 		elif id == "ip_wow_k1":
 			_proto_wc = true
 			_toast("霜域 · 新波冻结前排")
@@ -8157,11 +8169,17 @@ func _skill_batch_active(epoch: int) -> bool:
 	return not _run_over and _core != null and _core.running and epoch == _core._enemy_attack_epoch and float(_core.hero.get("hp", 0.0)) > 0.0
 
 func _proto_on_skill() -> void:
-	if not _proto_dp or _run_over:
+	if _run_over:
 		return
-	_proto_dp_stacks += 1
-	_apply_own({"atk": 2.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
-	_toast("异火 · 蓄力 %d" % _proto_dp_stacks)
+	if _proto_dp:
+		_proto_dp_stacks += 1
+		_apply_own({"atk": 2.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+		_toast("异火 · 蓄力 %d" % _proto_dp_stacks)
+	if _proto_xj:
+		_proto_xj_stacks += 1
+		if _proto_xj_stacks % 3 == 0:
+			_apply_own({"atk": 3.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+			_toast("剑势 · 攻击 +3")
 
 func _cast_skill(i: int) -> void:
 	if i < 0 or i >= _skills.size():
