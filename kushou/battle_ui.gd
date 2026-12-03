@@ -6817,8 +6817,33 @@ func _series_register(c: Dictionary) -> void:
 		"kind": trig, "val": maxf(1.0, float(c.get("trigger_val", 1.0))),
 		"key": str(c.get("own_key", "")), "amount": float(c.get("own_val", 0.0)),
 		"cond": c.get("cond", {}), "fired": false,
+		"name": str(c.get("name", "")), "notified": false,
 		"t": 0.0, "kills": 0, "wave": int(_core.wave),
 	})
+
+var _next_series_float_at := 0.0
+
+func _apply_series_trigger(tr: Dictionary, times := 1) -> void:
+	var key := str(tr["key"])
+	if key == "" or (key == "crystal_flat" and _crystal_lock):
+		return
+	var amount := float(tr["amount"])
+	for i in times:
+		_apply_series_own({"own_key": key, "own_val": amount})
+	var card_name := str(tr.get("name", ""))
+	if _no_ui or card_name == "" or amount <= 0.0:
+		return
+	var label := str({"atk": "攻击", "hp": "气血", "mp": "内力", "gold_pct": "文钱",
+		"crystal_pct": "灵晶收益", "crystal_flat": "灵晶"}.get(key, ""))
+	if label == "":
+		return
+	var gain := "%s +%s%s" % [label, str(amount * times), "%" if key.ends_with("_pct") else ""]
+	if not bool(tr.get("notified", false)):
+		tr["notified"] = true
+		_toast("%s · %s" % [card_name, gain])
+	elif _run_time >= _next_series_float_at:
+		_next_series_float_at = _run_time + 0.8
+		_core._push_float(_core.hero_pos.x, _core.hero_pos.y - 66.0, gain, GOLD)
 
 func _series_tick(dt: float) -> void:
 	if _series_trigs.is_empty() or _run_over or _core == null:
@@ -6832,11 +6857,11 @@ func _series_tick(dt: float) -> void:
 			tr["t"] = float(tr["t"]) + dt
 			if float(tr["t"]) >= float(tr["val"]):
 				tr["t"] = float(tr["t"]) - float(tr["val"])
-				_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+				_apply_series_trigger(tr)
 		elif kind == "delayed":
 			tr["t"] = float(tr["t"]) + dt
 			if float(tr["t"]) >= float(tr["val"]):
-				_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+				_apply_series_trigger(tr)
 				continue
 		elif kind == "condition":
 			if not bool(tr.get("fired", false)) and _core != null:
@@ -6844,12 +6869,12 @@ func _series_tick(dt: float) -> void:
 				var mx := maxf(1.0, float(_core.hero.get("hp_max", 1.0)))
 				var ratio := float(_core.hero.get("hp", mx)) / mx
 				if cm.has("hp_below") and ratio < float(cm["hp_below"]):
-					_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+					_apply_series_trigger(tr)
 					tr["fired"] = true
 		elif kind == "every_wave":
 			if wave_now != int(tr["wave"]):
 				tr["wave"] = wave_now
-				_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+				_apply_series_trigger(tr)
 		keep.append(tr)
 	_series_trigs = keep
 
@@ -6862,9 +6887,10 @@ func _series_on_kill(n: int) -> void:
 			continue
 		tr["kills"] = int(tr["kills"]) + n
 		var need := maxi(1, int(tr["val"]))
-		while int(tr["kills"]) >= need:
-			tr["kills"] = int(tr["kills"]) - need
-			_apply_series_own({"own_key": tr["key"], "own_val": tr["amount"]})
+		var times := floori(float(tr["kills"]) / float(need))
+		if times > 0:
+			tr["kills"] = int(tr["kills"]) % need
+			_apply_series_trigger(tr, times)
 
 func _apply_own(s: Dictionary) -> void:
 	_stats["atk"] = float(_stats["atk"]) + float(s["atk"])
