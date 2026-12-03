@@ -57,19 +57,22 @@ func present(p: Dictionary) -> void:
 	if has_cg:
 		var cg := CoverRect.new()
 		cg.tex = load(cg_path) as Texture2D
-		cg.position = Vector2.ZERO
-		cg.size = size
 		add_child(cg)
+		cg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cg.resized.connect(cg.queue_redraw)
 	var dim := ColorRect.new()
 	dim.color = Color(0.05, 0.04, 0.03, 0.42 if has_cg else 0.62)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
 	var holder := Control.new()
-	holder.position = Vector2(90, 320)
-	holder.size = Vector2(540, 480)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
+	holder.set_anchors_preset(Control.PRESET_CENTER)
+	holder.offset_left = -270.0
+	holder.offset_top = -320.0
+	holder.offset_right = 270.0
+	holder.offset_bottom = 160.0
 	# 结算面板底图（有图就用图，没有回退原来的纯色面板）
 	var panel_art := "res://assets/ui/panel_win.png" if win else "res://assets/ui/panel_lose.png"
 	var has_art := ResourceLoader.exists(panel_art)

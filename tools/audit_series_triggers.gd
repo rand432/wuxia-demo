@@ -290,12 +290,13 @@ func _audit_series_settlement() -> void:
 	SeriesProgress.unlocked[OTHER] = true
 	SeriesProgress.seen[OTHER] = true
 	SeriesProgress.fails[OTHER] = 2
+	var kills_before_defeat := SeriesProgress.series_kills(OTHER)
 	battle = await _settlement_battle()
 	battle._note_series_kills(1)
 	battle._end_run(false)
 	_check("败退保存击杀和第三次失败，重复保存不再计次",
 		battle._try_save_result_before_exit() and SeriesProgress.is_dark(OTHER)
-		and SeriesProgress.fails.get(OTHER) == 3 and SeriesProgress.series_kills(OTHER) == 1)
+		and SeriesProgress.fails.get(OTHER) == 3 and SeriesProgress.series_kills(OTHER) == kills_before_defeat + 1)
 
 func _settlement_battle():
 	change_scene_to_packed(Battle)

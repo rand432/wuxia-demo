@@ -2,8 +2,9 @@ extends SceneTree
 # 新号冒烟：没有任何存档时，四个局外页面能打开、第一关能进、开局状态正确。
 const Battle := preload("res://kushou/battle_ui.tscn")
 const LS := preload("res://shared/level_state.gd")
+const SeriesProgress := preload("res://shared/series_progress.gd")
 
-const FILES := ["user://progress.cfg", "user://level_state.cfg", "user://curio.cfg", "user://forge.cfg", "user://reward_pending.cfg", "user://opening.cfg"]
+const FILES := ["user://progress.cfg", "user://level_state.cfg", "user://curio.cfg", "user://forge.cfg", "user://reward_pending.cfg", "user://opening.cfg", "user://series.cfg", "user://chapters.cfg"]
 var _backup := {}
 
 func _initialize() -> void:
@@ -124,6 +125,58 @@ func _run() -> void:
 	if b._tut.visible or b._tutorial_paused or LS.tutorial_was_done("l2_draw"):
 		_fail("L2 must not repeat the seen L1 draw hint")
 		return
+	LS.current_level = 4
+	change_scene_to_packed(Battle)
+	await scene_changed
+	await process_frame
+	b = current_scene
+	b.set_process(false)
+	b._core.set_process(false)
+	if b._soft_hint_label == null or b._tut.visible or b._tutorial_paused:
+		_fail("L4 should explain challenges without pausing combat")
+		return
+	b._hide_soft_hint()
+	b._maybe_level_button_tutorial()
+	if b._soft_hint_label != null:
+		_fail("already seen introduction should not repeat")
+		return
+	LS.current_level = 9
+	LS.chapter_run = 1
+	change_scene_to_packed(Battle)
+	await scene_changed
+	b = current_scene
+	b.set_process(false)
+	b._core.set_process(false)
+	if LS.crack_available() or b._pool.has("ip_cq_c1") or b._pool.has("ip_bk_hero2"):
+		_fail("series starters must stay out of an uncleared L9")
+		return
+	b._end_run(true)
+	if b._result_save_pending or not SeriesProgress.is_unlocked("ip_chuanqi") or not SeriesProgress.is_unlocked("ip_baokemeng"):
+		_fail("L9 result must persist both series starters")
+		return
+	var next: Button
+	for btn in b._result_layer.find_children("*", "Button", true, false):
+		if btn.text == "下一章":
+			next = btn
+			break
+	if next == null:
+		_fail("L9 result must offer the experience chapter")
+		return
+	if DisplayServer.get_name() != "headless":
+		await create_timer(0.65).timeout
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png("res://../teaching-complete.png") != OK:
+			_fail("could not save chapter transition screenshot")
+			return
+	next.pressed.emit()
+	await scene_changed
+	if current_scene.scene_file_path == "res://menu/loading.tscn":
+		await scene_changed
+	b = current_scene
+	await process_frame
+	if LS.chapter_run != 2 or LS.chapter_level != 1 or not b._pool.has("ip_cq_c1") or not b._pool.has("ip_bk_hero2"):
+		_fail("chapter 2 normal entry must include both starter cards in its draw pool")
+		return
 	_restore()
-	print("PASS: fresh profile opens 4 pages; L1 strengthening and merge stay free of forced hints; L2 does not repeat draw")
+	print("PASS: fresh profile, nonblocking hints, L9 settlement and normal chapter 2 series pool")
 	quit(0)

@@ -24,10 +24,8 @@ func _run() -> void:
 	LevelStateData.first_clear["9"] = true
 	Series.reset()
 	_check("未激活时起手不入池", not Series.unlocked_cards(SERIES_ID).has(PARTNER))
-	Series.crack_open = LevelStateData.crack_available()
 	Series.mark_crack_shown()
-	Series.ensure_first_line()
-	_check("正常章节入口激活精灵线", Series.unlock_for_chapter(12) == SERIES_ID)
+	_check("第九关通关开启精灵线", Series.ensure_crack_starters() == OK and Series.is_unlocked(SERIES_ID))
 	_check("起手入池，冠军 EX 仍要求通线",
 		Series.unlocked_cards(SERIES_ID).has(PARTNER) and not Series.unlocked_cards(SERIES_ID).has("ip_bk_end"))
 	Series.mark_seen("ip_chuanqi")
@@ -45,7 +43,7 @@ func _run() -> void:
 
 func _start_battle():
 	seed(20261203)
-	Chapters.configure_chapter_run(12, 1)
+	Chapters.configure_chapter_run(2, 1)
 	var battle = Battle.instantiate()
 	root.add_child(battle)
 	battle.set_process(false)
