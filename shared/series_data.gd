@@ -332,7 +332,7 @@ const SERIES_CARDS := {
 	"ip_jj_c6": {"name": "石之自由", "series": "ip_jojo", "rarity": "normal", "voice": "jj_p6"},
 	"ip_jj_dark": {"name": "DIO·世界", "series": "ip_jojo", "rarity": "line_end"},
 	"ip_jj_end": {"name": "黄金体验镇魂曲", "series": "ip_jojo", "rarity": "line_end"},
-	"ip_cq_c1": {"name": "行会令", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c1", "own_key": "atk", "own_val": 3, "own_text": "攻+3 · 赏金", "series_hint": "击倒标记怪领奖"},
+	"ip_cq_c1": {"name": "行会令", "series": "ip_chuanqi", "rarity": "normal", "starter": true, "voice": "cq_c1", "own_key": "atk", "own_val": 3, "own_text": "攻+3 · 赏金", "series_hint": "击倒标记怪领奖"},
 	"ip_cq_c2": {"name": "祖玛卫士", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c2"},
 	"ip_cq_c3": {"name": "赤月恶魔", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c3"},
 	"ip_cq_c4": {"name": "攻城锤", "series": "ip_chuanqi", "rarity": "normal", "voice": "cq_c4"},

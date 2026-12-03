@@ -19,7 +19,7 @@ var _cards_pop: Control = null
 func _ready() -> void:
 	GameState.ensure_loaded()
 	LevelState.ensure_loaded()
-	SeriesProgress.ensure_loaded()
+	SeriesProgress.ensure_crack_starters()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UI.theme()
 	UI.bg(self)

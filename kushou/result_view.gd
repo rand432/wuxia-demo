@@ -139,6 +139,11 @@ func present(p: Dictionary) -> void:
 		_chapter_reward_label.add_theme_constant_override("line_spacing", 0)
 		_chapter_reward_label.add_theme_stylebox_override("normal", notice_paper)
 		_chapter_reward_label.visible = not _save_blocked
+	elif not str(p.get("series_unlock", "")).is_empty():
+		_chapter_reward_label = _lbl(str(p["series_unlock"]), Vector2(48, 346), Vector2(444, 30),
+			19, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
+		_chapter_reward_label.add_theme_stylebox_override("normal", notice_paper)
+		_chapter_reward_label.visible = not _save_blocked
 	var next_caption := str(p.get("continue_caption", ""))
 	if next_caption.is_empty():
 		_btn("再来一局", Rect2(30, 380, 210, 64), 24, Color(0.86, 0.66, 0.24), INK, replay_pressed.emit, holder)

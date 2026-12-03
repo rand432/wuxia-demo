@@ -8,6 +8,7 @@ const SaveFile := preload("res://shared/save_file.gd")
 const SD := preload("res://shared/series_data.gd")
 const LS := preload("res://shared/level_state.gd")
 const SAVE_PATH := "user://series.cfg"
+const CRACK_STARTERS := ["ip_chuanqi", "ip_baokemeng"]
 
 static var kills := {}       # series_id -> 累计击杀（跨局不清零）
 static var done := {}        # series_id -> 已完成的线章 id 数组
@@ -87,12 +88,23 @@ static func unlock_for_chapter(ci: int) -> String:
 		unlock(sid)
 	return sid
 
-# 裂缝开启后自动解锁第一条线（传奇）；已解锁任何线则不动
-static func ensure_first_line() -> void:
+# 通关教学章后开放两条起手线，也补齐已通九关的旧档。
+static func ensure_crack_starters() -> Error:
 	ensure_loaded()
-	if not crack_open or not unlocked.is_empty():
-		return
-	unlock("ip_chuanqi")
+	crack_open = LS.crack_available()
+	if not crack_open:
+		return OK
+	var next_unlocked := unlocked.duplicate()
+	for sid in CRACK_STARTERS:
+		next_unlocked[sid] = true
+	if next_unlocked == unlocked:
+		return OK
+	var previous := unlocked
+	unlocked = next_unlocked
+	var err := save(true)
+	if err != OK:
+		unlocked = previous
+	return err
 
 # 明线完成：发终极卡（一次）
 static func is_finished(sid: String) -> bool:

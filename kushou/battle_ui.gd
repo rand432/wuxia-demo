@@ -3946,15 +3946,15 @@ func _add_exp(v: int) -> void:
 		_level_bonus(1)               # 每级：攻击 +1 · 气血上限 +6（内力上限同步 +25）
 		if _lv % 5 == 0:
 			_draw_charge += 1   # 每 5 级给一次；允许溢出，后面请神候选用完就攒着
-			if LevelState.has_feature("mate") and not _l5_mate_shown:
-				_l5_mate_shown = true
-				_tutorial("l5_mate", _mate_tile, "升级可以选请神，带家传卡", func() -> void: pass)
 			god += 1
 		up += 1
 	_qc("lv", up)
 	if up > 0:
 		_choice_fx("lv")
 	_refresh_level_ui()
+	if god > 0 and LevelState.has_feature("mate") and not _l5_mate_shown:
+		_l5_mate_shown = true
+		_soft_hint(_mate_tile, "请神可选伙伴技能和家传卡", "l5_mate")
 	if up > 0:
 		var msg := "升到 Lv %d · 攻+%d · 血+%d" % [_lv, up, up * 6]
 		if god > 0:
@@ -4113,7 +4113,7 @@ func _save_result() -> Error:
 	if _unrecorded_chapter_clear.x > 1:
 		return _save_chapter_result()
 	if _unrecorded_clear_level == 0:
-		return OK
+		return SeriesProgress.ensure_crack_starters()
 	var lv := _unrecorded_clear_level
 	LevelState.ensure_loaded()
 	GameState.ensure_loaded()
@@ -4127,7 +4127,8 @@ func _save_result() -> Error:
 		_grant_first_clear(lv)
 	# 提交失败时已有待恢复快照，重试只重放快照，不能再发奖励。
 	_unrecorded_clear_level = 0
-	return SaveFile.commit()
+	err = SaveFile.commit()
+	return SeriesProgress.ensure_crack_starters() if err == OK else err
 
 func _save_chapter_result() -> Error:
 	const SaveFile := preload("res://shared/save_file.gd")
@@ -4241,6 +4242,7 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 	view.home_pressed.connect(func() -> void: _leave_result(false))
 	var next_stage := Vector2i.ZERO
 	var next_caption := ""
+	var chapter_one_complete := win and LevelState.chapter_run <= 1 and LevelState.current_level == LevelState.LEVELS.size()
 	if win and LevelState.chapter_run > 1:
 		if LevelState.chapter_level < ChapterLevels.CHAPTER_LEVELS:
 			next_stage = Vector2i(LevelState.chapter_run, LevelState.chapter_level + 1)
@@ -4248,6 +4250,9 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 		elif LevelState.chapter_run < LevelState.CHAPTERS.size():
 			next_stage = Vector2i(LevelState.chapter_run + 1, 1)
 			next_caption = "下一章"
+	elif chapter_one_complete:
+		next_stage = Vector2i(2, 1)
+		next_caption = "下一章"
 	if next_stage != Vector2i.ZERO:
 		view.continue_pressed.connect(_continue_chapter.bind(next_stage))
 	# 结局面特效仍由战斗舞台播放（特效系统不搬进视图）
@@ -4265,6 +4270,7 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 		"run_time": _run_time,
 		"chapter_rewards": _chapter_rewards,
 		"continue_caption": next_caption,
+		"series_unlock": "裂缝开启 · 传奇与宝可梦已入池" if chapter_one_complete else "",
 	}
 	if reveal_delay > 0.0:
 		var reveal := create_tween().bind_node(view)
@@ -4440,8 +4446,10 @@ func _tutorial(key: String, target: Node, text: String, cb: Callable) -> void:
 		print("[TUT] lv=", LevelState.current_level, " key=", key, " target=", target.name if target != null else "<null>", " text=", text.replace("\n", " / "))
 	_tut.open(target, text, cb, func() -> void: _tutorial_pause(true), func() -> void: _tutorial_pause(false))
 
-# 每一关新按钮的首次教学：只出一句，点目标才继续
+# 新入口首次只说明用途，战斗继续。
 func _maybe_level_button_tutorial() -> void:
+	if LevelState.chapter_run > 1:
+		return
 	var lv := LevelState.current_level
 	var key := ""
 	var target: Control = null
@@ -4469,10 +4477,10 @@ func _maybe_level_button_tutorial() -> void:
 		7:
 			key = "l7_skill"
 			target = _mate_tile
-			text = "请神页可以用技能书升级技能"
+			text = "技能书可在局外请神页升级技能"
 		_:
 			return
-	_tutorial(key, target, text, func() -> void: pass)
+	_soft_hint(target, text, key)
 
 var _tutorial_paused := false
 var _tutorial_ui_processing := true
@@ -6110,9 +6118,7 @@ func _init_cards() -> void:
 			_card_db[str(cid_v)] = ng_cards[cid_v]
 		for id_v in ng.get("entries", []):
 			_pool.append(id_v)
-	# 时空裂缝：打通九关后自动开启；开启即解锁第一条线（传奇）
-	SeriesProgress.crack_open = LevelState.crack_available()
-	SeriesProgress.ensure_first_line()
+	SeriesProgress.ensure_crack_starters()
 	if SeriesProgress.crack_open and not _is_opening_lesson():
 		_inject_series_cards()
 	_cards.clear()
