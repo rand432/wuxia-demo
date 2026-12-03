@@ -76,6 +76,8 @@ $names += 'blade_trace'
 $names += 'draw_price'
 $names += 'gesture_branches'
 $names += 'series_triggers'
+$names += 'series_bounty'
+$names += 'series_partner'
 if ($Only.Count -gt 0) { $names = $Only }
 $results = @()
 # Godot 启用 custom_user_dir 时直接从 APPDATA 解析目录。

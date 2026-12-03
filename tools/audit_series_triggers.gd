@@ -36,15 +36,12 @@ func _run():
 	b._series_on_kill(1); _check("30杀+2", is_equal_approx(b._stats["atk"],2.0))
 	b._series_on_kill(30); _check("再30杀+2", is_equal_approx(b._stats["atk"],4.0))
 	b._series_trigs=[]; b._stats["atk"]=0.0
-	b._core.wave=1
-	b._series_register({"trigger":"every_wave","own_key":"atk","own_val":2})
-	b._series_tick(0.1); _check("同波不触发", b._stats["atk"]==0.0)
-	b._core.wave=2; b._series_tick(0.1); _check("换波+2", is_equal_approx(b._stats["atk"],2.0))
 	await _audit_paid_trigger()
 	b._run_over=true; b._stats["atk"]=0.0; b._series_tick(20.0)
 	_check("结算后不触发", b._stats["atk"]==0.0)
 	_audit_chapter_rolls()
 	_audit_opening_pool()
+	_audit_wave_triggers()
 	print("[SERIES] atk=%f" % b._stats["atk"])
 	print("PASS: series triggers" if fails.is_empty() else "FAIL: "+str(fails))
 	quit(0 if fails.is_empty() else 1)
@@ -171,6 +168,61 @@ func _audit_opening_pool() -> void:
 	_check("正式章的第一关仍可抽到传奇触发卡",
 		LS.chapter_run == 2 and LS.chapter_level == 1 and formal._pool.has(CARD_ID))
 	formal.free()
+
+func _audit_wave_triggers() -> void:
+	LS.first_clear = {}
+	LS.current_level = 6
+	LS.chapter_run = 0
+	LS.waves_override = 0
+	var battle = Battle.instantiate()
+	root.add_child(battle)
+	battle.set_process(false)
+	battle._core.set_process(false)
+	battle._curio_id = ""
+	var crystal_pct: float = battle._crystal_pct
+	for i in 2:
+		_advance_test_wave(battle)
+	battle._series_register(SeriesData.card_entry("ip_xy_r3"))
+	battle._series_tick(0.1)
+	_check("第3波购入每波卡时不补发", battle._core.wave == 3 and is_equal_approx(battle._crystal_pct, crystal_pct))
+	for i in 3:
+		_advance_test_wave(battle)
+	battle._series_tick(0.1)
+	_check("持卡后首次进入第4至6波各加6%灵晶收益",
+		battle._core.wave == 6 and is_equal_approx(battle._crystal_pct, crystal_pct + 18.0))
+
+	var crystal: int = battle._crystal
+	battle._backwash()
+	_check("回潮6→1当下不给每波收益",
+		battle._core.wave == 1 and is_equal_approx(battle._crystal_pct, crystal_pct + 18.0))
+	battle._series_register(SeriesData.card_entry("ip_xy_r1"))
+	for i in 5:
+		_advance_test_wave(battle)
+		battle._series_tick(0.1)
+	_check("回潮重开第2至6波时旧卡、新卡均无重复收益",
+		battle._core.wave == 6 and is_equal_approx(battle._crystal_pct, crystal_pct + 18.0) and battle._crystal == crystal)
+	battle._core._wave_spawned = battle._core._wave_quota
+	battle._show_exit(true)
+	battle._process(battle._wave_interval())
+	_check("暂停窗口内未开新波且不发每波收益",
+		battle._core.wave == 6 and is_equal_approx(battle._crystal_pct, crystal_pct + 18.0) and battle._crystal == crystal)
+	battle._show_exit(false)
+	_advance_test_wave(battle)
+	battle._series_tick(0.1)
+	_check("首开第7波旧卡、新卡各生效一次",
+		battle._core.wave == 7 and is_equal_approx(battle._crystal_pct, crystal_pct + 24.0) and battle._crystal == crystal + 1)
+
+	battle._life = 1
+	battle._on_hero_down()
+	battle._schedule_tick(99.0)
+	battle._series_tick(99.0)
+	_check("倒地命尽和结算后均不再发每波收益",
+		battle._run_over and is_equal_approx(battle._crystal_pct, crystal_pct + 24.0) and battle._crystal == crystal + 1)
+	battle.free()
+
+func _advance_test_wave(battle) -> void:
+	battle._core._wave_spawned = battle._core._wave_quota
+	battle._schedule_tick(battle._wave_interval())
 
 func _check(n:String,ok:bool):
 	print(("[SERIES] PASS " if ok else "[SERIES] FAIL ")+n); if not ok: fails.append(n)

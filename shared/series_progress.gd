@@ -170,13 +170,14 @@ static func unlocked_cards(sid: String, multiplayer: bool = false) -> Array:
 		var uid := str(SD.series(sid).get("ult_card", ""))
 		if uid != "" and not out.has(uid) and SD.card(uid).size() > 0:
 			out.append(uid)
-	# 秘传卡（不占格、吞噬即生效）随系列解锁进池
+	# 系列起手、秘传、触发和风险卡随系列解锁进池。
 	for cid_m in SD.SERIES_CARDS.keys():
 		var cm: Dictionary = SD.SERIES_CARDS[cid_m]
 		if str(cm.get("series", "")) != sid:
 			continue
 		var cm_risk: Dictionary = cm.get("risk", {})
-		if not (bool(cm.get("no_slot", false)) or str(cm.get("trigger", "")) != "" or not cm_risk.is_empty()):
+		if not (bool(cm.get("starter", false)) or bool(cm.get("no_slot", false))
+				or str(cm.get("trigger", "")) != "" or not cm_risk.is_empty()):
 			continue
 		if bool(cm.get("mp_only", false)) and not multiplayer:
 			continue

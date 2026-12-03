@@ -100,6 +100,7 @@ var _detail_line: Label
 var _detail_card: Panel
 var _detail_art: TextureRect
 var _detail_effect: Label
+var _detail_category: Label
 var _detail_combo: Label
 var _detail_combo_text: Label
 var _detail_pips: Array = []
@@ -343,6 +344,22 @@ var _wen := 0
 var _kills := 0
 var _series_kills_run := {}   # 时空裂缝：本局各系列击杀累计（局末落盘）
 var _series_trigs: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
+const PARTNER_CARD_ID := "ip_bk_hero2"
+const PARTNER_FOE_RANGE := 230.0
+var _partner_stage := 0
+var _partner_last_wave := 0
+var _partner_later_waves := 0
+var _partner_attack_pending := false
+const LEGEND_BOUNTY_CARD := "ip_cq_c1"
+const LEGEND_BOUNTY_FIRST := 18
+const LEGEND_BOUNTY_SAFE := 24
+const LEGEND_BOUNTY_HARD := 60
+var _legend_bounty_target: Dictionary = {}
+var _legend_bounty_reward := 0
+var _legend_bounty_paid := 0
+var _legend_offer_wave := 0
+var _legend_bounty_label: Label
+var _highest_wave_started := 1 # 回潮可以重开旧波，新波收益只发一次。
 var _hero_video_played := {}    # 角色卡专属彩蛋视频（每局每角色最多一次）
 var _ex_triple := false         # EX 三打白骨精：每第 3 次命中双倍
 var _ex_triple_n := 0
@@ -1287,6 +1304,7 @@ func _build_field() -> void:
 	_core.foe_blocked.connect(_on_foe_blocked)
 	_core.hero_strike_resolved.connect(_hero_slash_frames)
 	_core.hero_strike_resolved.connect(_hero_extra_hits)
+	_core.hero_strike_resolved.connect(_partner_on_strike)
 	_core.hero_hit.connect(_on_hero_hit)
 	_core.hero_damaged.connect(_curio_on_hero_hurt)
 	_core.hero_foe_hit.connect(_on_hero_foe_hit)
@@ -1598,6 +1616,7 @@ func _chal_press(i: int, automatic := false) -> void:
 		_toast("「%s」冷却中 %.0f 秒" % [str(CHAL_NAMES[i]), ceil(float(_chal_cd[i]))])
 		return
 	var group := int(CHAL_GROUP[i])
+	var first_foe: int = _core.foes.size()
 	var spawned: int = _core.spawn_challenge(i, group, false)
 	if spawned == 0:
 		if not automatic:
@@ -1605,6 +1624,9 @@ func _chal_press(i: int, automatic := false) -> void:
 		return
 	_chal_cd[i] = _chal_base_cd(i)
 	_chal_count += 1
+	if not automatic and _legend_offer_open() and i in [0, 4]:
+		_legend_offer_wave = 0
+		_legend_mark(_core.foes[first_foe], LEGEND_BOUNTY_HARD if i == 4 else LEGEND_BOUNTY_SAFE)
 	_act("chal", str(CHAL_NAMES[i]))
 	_qc("chal", 1)
 	# 挑战开打：战场上方一口落地冲击 + 鼓，给"应战"的分量
@@ -1625,6 +1647,8 @@ func _refresh_chal_panel() -> void:
 			card.show_status("第 %d 波解锁" % CHAL_MIN_WAVE[i], true)
 		elif cd > 0.0:
 			card.show_status("冷却 %d 秒" % ceili(cd), true)
+		elif _legend_offer_open() and i in [0, 4]:
+			card.show_status("行会赏金 +%d" % (LEGEND_BOUNTY_HARD if i == 4 else LEGEND_BOUNTY_SAFE), false)
 		else:
 			card.show_status("应战", false)
 
@@ -1672,6 +1696,7 @@ func _on_chal_drop(kind: int, _pos: Vector2) -> void:
 			_aug_reroll += 1
 			_refresh_trea_tile()
 			_toast("匪首 · 文钱/灵晶 + 宝物机会 + 刷新")
+			_partner_on_bandit_defeated()
 
 # ============================================================
 # 奇物（局外一件 · 局内全自动，不用玩家点）
@@ -2396,7 +2421,7 @@ func _build_card_detail() -> void:
 	_detail_layer.add_child(_detail_art)
 	_lbl("效 果", Vector2(230, 650), Vector2(120, 26), 18, DIM, _detail_layer)
 	_detail_effect = _lbl("攻击 +6", Vector2(230, 678), Vector2(260, 36), 26, INK, _detail_layer)
-	_lbl("组 合", Vector2(230, 728), Vector2(120, 26), 18, DIM, _detail_layer)
+	_detail_category = _lbl("组 合", Vector2(230, 728), Vector2(120, 26), 18, DIM, _detail_layer)
 	_detail_combo = _lbl("成长 1/3", Vector2(300, 728), Vector2(120, 28), 22, Color(0.54, 0.35, 0.12), _detail_layer)
 	for i in 6:
 		var pip := ColorRect.new()
@@ -2466,9 +2491,12 @@ func _pick_card(id: String) -> void:
 	var prog := _set_progress(str(c["set_id"]))
 	_detail_combo.text = str(c["combo_name"]) + " " + str(prog) + "/" + str(c["set_size"])
 	_detail_combo_text.text = str(c["trigger"]) + "：" + str(c["combo_text"])
+	_detail_category.text = "分 类" if c.has("series_caption") else "组 合"
 	if c.has("series_caption"):
 		_detail_combo.text = str(c["series_caption"])
-		_detail_combo_text.text = str(c["label"])
+		_detail_combo_text.text = str(c.get("series_hint", c["label"]))
+	if id == LEGEND_BOUNTY_CARD:
+		_detail_combo_text.text = "击倒标记怪后收赏\n下波挑战钱怪或匪首"
 	var q := clampi(int(c["quality"]) - 1, 0, 4)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.96, 0.93, 0.86, 0.99)
@@ -3520,6 +3548,13 @@ func _begin_scheduled_wave(wave: int) -> void:
 	_core.wave_reset_quota()
 	_spawn_typed_foes()
 	_wave_clock = 0.0
+	if wave > _highest_wave_started and _life > 0 and not _run_over:
+		_highest_wave_started = wave
+		for tr: Dictionary in _series_trigs:
+			if str(tr["kind"]) == "every_wave":
+				_apply_series_trigger(tr)
+		_partner_on_natural_wave(wave)
+		_legend_on_natural_wave(wave)
 
 func _grant_treasure_milestones(w: int) -> void:
 	var lv := int(LevelState.current_level)
@@ -3637,6 +3672,7 @@ func _process(_delta: float) -> void:
 		_schedule_tick(_delta)
 		if _run_over:
 			return
+		_legend_bounty_tick()
 		_run_time += _delta
 		if _draw_hint_pending or _strength_hint_pending:
 			_tick_opening_hints()
@@ -4010,6 +4046,7 @@ func _on_hero_down() -> void:
 	if _hero_token != null:
 		_hero_token.play_down(_life > 0 and failed_wave < _max_wave)
 	_refresh_life_ui()
+	_legend_clear_mark()
 	_core.foes.clear()               # 怪全清：不掉落、不给经验
 	_core.clear_enemy_attacks()       # 旧预警/地面伤害不能追到复活后的下一波
 	_chal_all_cd()                   # 挑战全部进冷却
@@ -4107,6 +4144,7 @@ func _clear_merge_fx() -> void:
 func _end_run(win: bool) -> void:
 	if _run_over:
 		return
+	_legend_clear_mark()
 	_flush_series_kills()
 	if not win:
 		_note_series_defeat()
@@ -6825,7 +6863,7 @@ func _series_register(c: Dictionary) -> void:
 		"key": str(c.get("own_key", "")), "amount": float(c.get("own_val", 0.0)),
 		"cond": c.get("cond", {}), "fired": false,
 		"name": str(c.get("name", "")), "notified": false,
-		"t": 0.0, "kills": 0, "wave": int(_core.wave),
+		"t": 0.0, "kills": 0,
 	})
 
 var _next_series_float_at := 0.0
@@ -6855,7 +6893,6 @@ func _apply_series_trigger(tr: Dictionary, times := 1) -> void:
 func _series_tick(dt: float) -> void:
 	if _series_trigs.is_empty() or _run_over or _core == null:
 		return
-	var wave_now := int(_core.wave)
 	var keep: Array = []
 	for tr_v in _series_trigs:
 		var tr: Dictionary = tr_v
@@ -6878,10 +6915,6 @@ func _series_tick(dt: float) -> void:
 				if cm.has("hp_below") and ratio < float(cm["hp_below"]):
 					_apply_series_trigger(tr)
 					tr["fired"] = true
-		elif kind == "every_wave":
-			if wave_now != int(tr["wave"]):
-				tr["wave"] = wave_now
-				_apply_series_trigger(tr)
 		keep.append(tr)
 	_series_trigs = keep
 
@@ -7171,6 +7204,8 @@ func _add_card(id: String) -> void:
 		_series_register(c)
 		_play_card_voice(id)
 		_maybe_play_hero_video(id)
+		if id == PARTNER_CARD_ID:
+			_partner_on_take(c)
 	if bool(c.get("entry", false)):
 		for uid in c.get("unlock_ids", []):
 			var us := str(uid)
@@ -7183,7 +7218,10 @@ func _add_card(id: String) -> void:
 	var claimed_at := _cards.find(id)
 	_page = (claimed_at if claimed_at >= 0 else maxi(0, _cards.size() - 1)) / 5
 	_refresh_deck()
-	_toast_card(str(c["name"]), int(c["quality"]), str(c["own_text"]) + " · 已生效" if opening_growth else "已入卡组")
+	var claim_note := str(c["own_text"]) + " · 已生效" if opening_growth else "已入卡组"
+	if id == LEGEND_BOUNTY_CARD:
+		claim_note = "攻击 +3 · 击倒标记怪领赏"
+	_toast_card(str(c["name"]), int(c["quality"]), claim_note)
 	_draw_paid = false
 	_show_draw(false)
 
@@ -7666,6 +7704,101 @@ func _on_hero_attack() -> void:
 		_trigger_combos("每 5 次攻击")
 	if _attack_count % 10 == 0:
 		_trigger_combos("每 10 次攻击")
+
+func _partner_on_take(card: Dictionary) -> void:
+	_partner_stage = 1
+	_partner_last_wave = int(_core.wave)
+	_partner_later_waves = 0
+	_partner_attack_pending = true
+	_update_partner_card(card)
+
+func _partner_on_natural_wave(wave: int) -> void:
+	if _run_over or _partner_stage == 0 or not _cards.has(PARTNER_CARD_ID) or wave <= _partner_last_wave:
+		return
+	_partner_last_wave = wave
+	_partner_later_waves += 1
+	_partner_attack_pending = true
+	if _partner_stage == 1 and _partner_later_waves >= 2:
+		_partner_evolve(2, "皮卡丘进化为雷丘 · 协战可击中两敌")
+	elif _partner_stage == 2 and _partner_later_waves >= 4:
+		_partner_evolve(3, "冠军搭档 · 协战可击中三敌")
+	else:
+		_update_partner_card(_card_db[PARTNER_CARD_ID])
+
+func _partner_on_bandit_defeated() -> void:
+	if _partner_stage != 2 or not _cards.has(PARTNER_CARD_ID) or int(_core.wave) < int(CHAL_MIN_WAVE[4]):
+		return
+	if _skill_batch_active(_core._enemy_attack_epoch):
+		_partner_evolve(3, "通过匪首试炼 · 雷丘成为冠军搭档")
+
+func _partner_evolve(stage: int, notice: String) -> void:
+	_partner_stage = stage
+	var card: Dictionary = _card_db[PARTNER_CARD_ID]
+	if stage == 2:
+		var evolved_art := SeriesData.card_art("ip_bk_c2")
+		if not evolved_art.is_empty():
+			card["art"] = evolved_art
+	_update_partner_card(card)
+	_refresh_deck()
+	_toast(notice)
+	if not _no_ui:
+		_skill_fx(BattleCore.DMG_METAL, _hero_screen(), 0.75)
+		Aud.sfx("enlighten", -10.0)
+
+func _update_partner_card(card: Dictionary) -> void:
+	var hint: String
+	match _partner_stage:
+		1:
+			hint = "再过 %d 波进化" % (2 - _partner_later_waves)
+		2:
+			card["name"] = "雷丘"
+			hint = "再过 %d 波或击败匪首" % (4 - _partner_later_waves)
+		_:
+			card["name"] = "雷丘·冠军搭档"
+			hint = "每波普攻命中后协战三敌"
+	card["series_caption"] = "伙伴 · 协战 %d 敌" % _partner_stage
+	card["series_hint"] = hint + "\n吞噬保留攻击 · 结束协战"
+
+func _partner_on_strike(primary: Dictionary) -> void:
+	if not _partner_attack_pending or not _cards.has(PARTNER_CARD_ID) or primary.is_empty() or int(_core.wave) != _partner_last_wave:
+		return
+	var epoch: int = _core._enemy_attack_epoch
+	if not _skill_batch_active(epoch):
+		return
+	var target_limit := _partner_stage
+	var center := Vector2(float(primary["x"]), float(primary["y"]))
+	var targets: Array[Dictionary] = []
+	if _partner_valid_target(primary) and _core.foes.has(primary):
+		targets.append(primary)
+	if targets.size() < target_limit:
+		for foe: Dictionary in _core.foes:
+			if not is_same(foe, primary) and _partner_valid_target(foe) \
+					and center.distance_squared_to(Vector2(foe["x"], foe["y"])) <= PARTNER_FOE_RANGE * PARTNER_FOE_RANGE:
+				targets.append(foe)
+				if targets.size() == target_limit:
+					break
+	if targets.is_empty():
+		return
+	# 伤害会同步触发击杀和挑战结算，先消耗本波的协战机会。
+	_partner_attack_pending = false
+	var damage: float = _core.attr_final("atk") * (0.35 + 0.1 * target_limit)
+	if not _no_ui:
+		Aud.sfx("volt", -10.0)
+	for foe in targets:
+		if not _skill_batch_active(epoch):
+			break
+		if not _core.foes.has(foe) or _core._apply_dmg(foe, damage, BattleCore.DMG_METAL) <= 0.0:
+			continue
+		foe["flash"] = maxf(float(foe.get("flash", 0.0)), 0.22)
+		if not _no_ui:
+			_skill_fx(BattleCore.DMG_METAL, _core.position + Vector2(float(foe["x"]), float(foe["y"]) - 24.0), 0.72)
+		if float(foe["hp"]) <= 0.0:
+			_core._kill_foe(foe)
+
+func _partner_valid_target(foe: Dictionary) -> bool:
+	return float(foe["hp"]) > 0.0 and float(foe.get("dying", 0.0)) <= 0.0 \
+		and not bool(foe.get("_death_settled", false)) and not bool(foe.get("still", false)) \
+		and float(foe["y"]) >= MIN_VISIBLE_FOE_Y
 
 func _on_hero_hit() -> void:
 	_hit_count += 1
@@ -9019,6 +9152,8 @@ func _devour_random() -> void:
 func _backwash() -> void:
 	if _core == null or not _skill_batch_active(_core._enemy_attack_epoch):
 		return
+	_legend_offer_wave = 0
+	_legend_clear_mark()
 	_clear_skill_motion()
 	var w := int(_core.wave)
 	var nw := maxi(1, w - 5)
@@ -10307,6 +10442,7 @@ func _on_foe_defeated(foe: Dictionary) -> void:
 		return
 	# 在发放前记账，避免奖励/击杀信号重入重复发放；不依赖视觉_tid或尸体消失。
 	foe["_rtype_rewarded"] = true
+	_legend_pay_bounty(foe)
 	if bool(foe.get("boss", false)) and not foe.has("chal"):
 		var token := _foe_tokens.get(int(foe.get("_tid", 0))) as TokenActor
 		if is_instance_valid(token) and token.visible:
@@ -10319,6 +10455,70 @@ func _on_foe_defeated(foe: Dictionary) -> void:
 		var feet: Vector2 = _core.position + Vector2(float(foe["x"]), float(foe["y"])) - FIELD_POS
 		_fx_front.spawn_defeat(feet, 45.0 if large else 24.0, accent, large or challenge >= 0)
 	_grant_rtype(str(foe.get("rtype", "")))
+
+func _legend_on_natural_wave(wave: int) -> void:
+	if _legend_bounty_paid == 1 and _legend_bounty_target.is_empty() and _cards.has(LEGEND_BOUNTY_CARD):
+		if _legend_offer_wave == 0:
+			_toast("行会赏金 · 可挑战钱怪或匪首")
+		_legend_offer_wave = wave
+
+func _legend_offer_open() -> bool:
+	return (
+		_legend_offer_wave > 0 and _legend_offer_wave == int(_core.wave)
+		and _legend_bounty_paid == 1 and _cards.has(LEGEND_BOUNTY_CARD)
+	)
+
+func _legend_bounty_tick() -> void:
+	if not _legend_bounty_target.is_empty() and not _core.foes.has(_legend_bounty_target):
+		_legend_clear_mark()
+	if _legend_bounty_target.is_empty() and _legend_bounty_paid == 0 and _acquired.has(LEGEND_BOUNTY_CARD) and _cards.has(LEGEND_BOUNTY_CARD):
+		for foe in _core.foes:
+			if (str(foe.get("kind", "")) == "normal" and int(foe.get("wave_tag", -1)) == int(_core.wave)
+					and float(foe.get("hp", 0.0)) > 0.0 and not bool(foe.get("_death_settled", false))):
+				_legend_mark(foe, LEGEND_BOUNTY_FIRST)
+				break
+	if is_instance_valid(_legend_bounty_label) and not _legend_bounty_target.is_empty():
+		var offset := Vector2(42.0, -165.0) if bool(_legend_bounty_target.get("boss", false)) else Vector2(23.0, -116.0)
+		_legend_bounty_label.position = _core.position + Vector2(float(_legend_bounty_target["x"]), float(_legend_bounty_target["y"])) + offset
+		_legend_bounty_label.show()
+
+func _legend_mark(foe: Dictionary, reward: int) -> void:
+	_legend_bounty_target = foe
+	_legend_bounty_reward = reward
+	if _no_ui:
+		return
+	if not is_instance_valid(_legend_bounty_label):
+		_legend_bounty_label = _lbl("赏", Vector2.ZERO, Vector2(38, 32), 22, GOLD, _cam, HORIZONTAL_ALIGNMENT_CENTER)
+		_legend_bounty_label.z_index = 9
+		_legend_bounty_label.add_theme_font_override("font", FONT)
+		_legend_bounty_label.add_theme_color_override("font_outline_color", INK)
+		_legend_bounty_label.add_theme_constant_override("outline_size", 7)
+	_legend_bounty_label.hide()
+
+func _legend_clear_mark() -> void:
+	_legend_bounty_target = {}
+	_legend_bounty_reward = 0
+	if is_instance_valid(_legend_bounty_label):
+		_legend_bounty_label.hide()
+
+func _legend_pay_bounty(foe: Dictionary) -> void:
+	if _legend_bounty_target.is_empty() or not is_same(foe, _legend_bounty_target):
+		return
+	var reward := _legend_bounty_reward
+	_legend_clear_mark()
+	_legend_bounty_paid += 1
+	var before := _wen
+	_add_wen(reward)
+	var gain := _wen - before
+	var feedback := "行会赏金 · 文钱 +%d" % gain
+	if not _no_ui:
+		_core._push_float(float(foe["x"]), float(foe["y"]) - 66.0, "赏 +%d" % gain, GOLD, true)
+	if _legend_bounty_paid == 2:
+		_draw_free += 1
+		_refresh_draw_btn()
+		feedback += " · 免费刷新 +1"
+	_toast(feedback)
+	Aud.sfx("coin", -7.0)
 
 func _grant_rtype(rt: String) -> void:
 	match rt:
