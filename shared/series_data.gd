@@ -549,6 +549,8 @@ static func chapters(id: String) -> Array:
 
 # 生成 battle_ui 卡表可用的条目（系列卡形状与普通卡一致）
 const CARD_QUALITY := 4
+const TRIGGER_CARD_ART := "res://assets/gen/cards/card_sword.png"
+const RISK_CARD_ART := "res://assets/gen/cards/card_wolf.png"
 
 # 卡面：assets/series/<线id>/art/<卡id>.png|jpg（有就用，没有留空走默认卡框）
 static func card_art(id: String) -> String:
@@ -604,16 +606,29 @@ static func card_entry(id: String) -> Dictionary:
 		own_key = str(c["own_key"])
 		own_val = int(c.get("own_val", 0))
 		own_text = str(c.get("own_text", own_text))
+	var trigger := str(c.get("trigger", ""))
+	var risk: Dictionary = c.get("risk", {})
+	var art := card_art(id)
+	var card_type := "系列卡"
+	if not risk.is_empty():
+		card_type = "风险卡"
+		if art.is_empty():
+			art = RISK_CARD_ART
+	elif not trigger.is_empty():
+		card_type = "触发卡"
+		if art.is_empty():
+			art = TRIGGER_CARD_ART
 	return {
 		"id": id, "name": str(c.get("name", "")), "quality": CARD_QUALITY,
 		"no_slot": bool(c.get("no_slot", false)),
-		"trigger": str(c.get("trigger", "")), "trigger_val": float(c.get("trigger_val", 0.0)),
-		"cond": c.get("cond", {}), "risk": c.get("risk", {}),
+		"trigger": trigger, "trigger_val": float(c.get("trigger_val", 0.0)),
+		"cond": c.get("cond", {}), "risk": risk,
 		"series": sid, "label": str(s.get("name", "")),
+		"series_caption": "%s · %s" % [card_type, rarity_label(id)],
 		"tier": -1, "idx": 0, "own_key": own_key, "own_val": own_val,
 		"own_text": own_text, "set_id": "", "set_size": 0,
 		"combo_name": "", "combo_text": "",
-		"combo_key": "", "combo_val": 0, "entry": true, "unlock_ids": [], "art": card_art(id),
+		"combo_key": "", "combo_val": 0, "entry": true, "unlock_ids": [], "art": art,
 		"rarity": str(c.get("rarity", "normal")), "mp_only": bool(c.get("mp_only", false)),
 		"mech": str(c.get("mech", "")),
 	}

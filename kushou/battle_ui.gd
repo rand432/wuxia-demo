@@ -2466,6 +2466,9 @@ func _pick_card(id: String) -> void:
 	var prog := _set_progress(str(c["set_id"]))
 	_detail_combo.text = str(c["combo_name"]) + " " + str(prog) + "/" + str(c["set_size"])
 	_detail_combo_text.text = str(c["trigger"]) + "：" + str(c["combo_text"])
+	if c.has("series_caption"):
+		_detail_combo.text = str(c["series_caption"])
+		_detail_combo_text.text = str(c["label"])
 	var q := clampi(int(c["quality"]) - 1, 0, 4)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.96, 0.93, 0.86, 0.99)
@@ -2963,28 +2966,32 @@ func _note_series_kills(n: int) -> void:
 		var sid := str(sid_v)
 		if not SeriesProgress.is_unlocked(sid):
 			continue
-		var before := SeriesProgress.chapter_count(sid)
-		_series_kills_run[sid] = int(_series_kills_run.get(sid, 0)) + n
-		var after := SeriesData.unlocked_count(sid, SeriesProgress.series_kills(sid) + int(_series_kills_run[sid]))
+		var run_kills := int(_series_kills_run.get(sid, 0))
+		var total_before := SeriesProgress.series_kills(sid) + run_kills
+		var before := SeriesData.unlocked_count(sid, total_before)
+		_series_kills_run[sid] = run_kills + n
+		var after := SeriesData.unlocked_count(sid, total_before + n)
 		if after <= before:
 			continue
 		var line_name := str(SeriesData.series(sid).get("name", ""))
 		var chs := SeriesData.chapters(sid)
-		for i in range(before, mini(after, chs.size())):
-			_toast("%s · %s 已解锁" % [line_name, str((chs[i] as Dictionary).get("name", ""))])
-		_play_beat(line_name, str((chs[mini(before, chs.size() - 1)] as Dictionary).get("name", "")), "chapter", sid, str((chs[mini(before, chs.size() - 1)] as Dictionary).get("id", "")))
-		# 全章完成 → 发明线终极炫彩（一次），下一局进池
-		if after >= chs.size() and not SeriesProgress.is_finished(sid):
-			if SeriesProgress.grant_ultimate(sid):
+		for i in range(before, after):
+			var chapter: Dictionary = chs[i]
+			var chapter_name := str(chapter.get("name", ""))
+			_toast("%s · %s 已解锁" % [line_name, chapter_name])
+			# 同批跨过多章时只弹第一张章名卡，每章都保留独立的彩蛋机会。
+			if i == before:
+				_play_beat(line_name, chapter_name, "chapter", sid, str(chapter.get("id", "")))
+			if i == chs.size() - 1 and SeriesProgress.grant_ultimate(sid):
 				var ult := str(SeriesData.series(sid).get("ultimate", ""))
 				_toast("%s · 明线完成：%s" % [line_name, ult])
 				_play_line_end(sid)
-		var got := SeriesProgress.roll_hidden(sid, randf(), SeriesProgress.is_finished(sid) or SeriesProgress.is_dark(sid))
-		if got != "":
-			var ex_cid := SeriesData.hidden_card_id(sid, got)
-			_toast("彩蛋！" + got)
-			_apply_ex_hidden(sid, ex_cid)
-			_play_beat("彩蛋", got, "hidden", sid, ex_cid)
+			var got := SeriesProgress.roll_hidden(sid, randf(), SeriesProgress.is_finished(sid) or SeriesProgress.is_dark(sid))
+			if got != "":
+				var ex_cid := SeriesData.hidden_card_id(sid, got)
+				_toast("彩蛋！" + got)
+				_apply_ex_hidden(sid, ex_cid)
+				_play_beat("彩蛋", got, "hidden", sid, ex_cid)
 
 # 局末落盘：解锁 toast / 彩蛋判定已在击杀时就地播过，这里只写盘
 # 失败累计：未完成的线连败 3 次 → 开启暗线（走岔）

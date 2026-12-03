@@ -198,7 +198,7 @@ static func note_hidden(sid: String, name: String) -> void:
 	save()
 
 # 彩蛋判定：line_n 为 0..1 的掷值；命中（<0.03）返回获得的彩蛋名，否则空串。
-# 只从该线尚未获得的隐藏彩蛋里抽；每线每局最多一次由调用方控制。
+# 只从该线尚未获得的彩蛋里抽。战斗以每个新解锁线章为一次判定。
 static func roll_hidden(sid: String, roll: float, allow_secret := false) -> String:
 	ensure_loaded()
 	if roll >= 0.03:

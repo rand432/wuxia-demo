@@ -3,6 +3,7 @@ const Iso:=preload("res://tools/test_isolation.gd")
 const Battle:=preload("res://kushou/battle_ui.tscn")
 const LS:=preload("res://shared/level_state.gd")
 const SeriesData := preload("res://shared/series_data.gd")
+const SeriesProgress := preload("res://shared/series_progress.gd")
 var b=null
 var fails:Array[String]=[]
 func _initialize():
@@ -41,6 +42,7 @@ func _run():
 	await _audit_paid_trigger()
 	b._run_over=true; b._stats["atk"]=0.0; b._series_tick(20.0)
 	_check("结算后不触发", b._stats["atk"]==0.0)
+	_audit_chapter_rolls()
 	print("[SERIES] atk=%f" % b._stats["atk"])
 	print("PASS: series triggers" if fails.is_empty() else "FAIL: "+str(fails))
 	quit(0 if fails.is_empty() else 1)
@@ -56,9 +58,26 @@ func _audit_paid_trigger() -> void:
 	b._show_draw(true)
 	var choice = b._draw_cards[0]
 	_check("付费后出现攻沙号令且只扣一次", b._crystal == balance - cost and choice.data.get("_id") == CARD_ID)
+	var art: Texture2D = choice._art_rect.texture
+	_check("候选加载触发卡默认卡面", art != null and art.resource_path == SeriesData.TRIGGER_CARD_ART)
+	var risk := SeriesData.card_entry("ip_xy_k3")
+	_check("风险卡使用不同卡面", risk.get("art") == SeriesData.RISK_CARD_ART and b._draw_art(risk["art"]) != null)
+	_check("专属卡面保留", SeriesData.card_entry("ip_xy_hero4").get("art") == SeriesData.card_art("ip_xy_hero4")
+		and not SeriesData.card_art("ip_xy_hero4").is_empty())
+	if DisplayServer.get_name() != "headless":
+		await create_timer(0.45).timeout
+		await RenderingServer.frame_post_draw
+		_check("候选截图写入", root.get_texture().get_image().save_png("res://../draw-card.png") == OK)
 	b._on_draw_pick(choice)
 	await create_timer(0.65).timeout
 	_check("选卡后回到战斗并注册触发", b._acquired.has(CARD_ID) and not b._draw_open and b._series_trigs.size() == 1)
+	_check("卡组缩略图与候选一致", b._slots[0].idx == CARD_ID and b._slots[0].art == art)
+	b._pick_card(CARD_ID)
+	_check("详情卡面与类别", b._detail_art.texture == art and b._detail_combo.text == "触发卡 · R")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		_check("详情截图写入", root.get_texture().get_image().save_png("res://../card-details.png") == OK)
+	b._detail_layer.hide()
 	if b._series_trigs.size() != 1:
 		return
 	var base: float = b._stats["atk"]
@@ -80,6 +99,44 @@ func _audit_paid_trigger() -> void:
 		await RenderingServer.frame_post_draw
 		_check("图形窗口显示首触发提示", b._toast_lb.visible and b._toast_lb.text.contains("攻沙号令 · 攻击 +4"))
 		_check("首触发截图写入", root.get_texture().get_image().save_png("res://../first-trigger.png") == OK)
+
+func _audit_chapter_rolls() -> void:
+	const SID := "ip_xiyou"
+	const ROLL_SEED := 20261203
+	SeriesProgress.reset()
+	SeriesProgress.crack_open = true
+	SeriesProgress.unlocked[SID] = true
+	SeriesProgress.kills[SID] = 37
+	# 彩蛋已集齐，阻止成功后再次随机选奖。固定种子检查每个节点掷骰次数。
+	SeriesProgress.hidden[SID] = SeriesData.series(SID)["hidden"].duplicate()
+	b._run_over = false
+	b._no_ui = true
+	b._toast_busy = true
+	b._toast_queue.clear()
+	seed(ROLL_SEED)
+	randf()
+	var after_one_roll := randf()
+	var after_two_rolls := randf()
+
+	seed(ROLL_SEED)
+	b._note_series_kills(22) # 跨局 37 + 本局 22 = 59。
+	_check("未到线章阈值不提示", b._toast_queue.is_empty())
+	b._note_series_kills(1)
+	b._note_series_kills(1)
+	_check("59→60→61 只提示及掷骰一次",
+		b._toast_queue == ["西游 · 石猴出世 已解锁"] and randf() == after_one_roll)
+
+	b._toast_queue.clear()
+	seed(ROLL_SEED)
+	b._note_series_kills(120) # 61→181 跨过两个新节点。
+	_check("同批跨两章逐章提示及掷骰",
+		b._toast_queue == ["西游 · 大闹天宫 已解锁", "西游 · 五行山下 已解锁"]
+		and randf() == after_two_rolls)
+	_check("线章击杀留到结算累计", SeriesProgress.series_kills(SID) == 37)
+	b._flush_series_kills()
+	b._flush_series_kills()
+	_check("重复结算不重复累加线章击杀",
+		SeriesProgress.series_kills(SID) == 181 and SeriesProgress.chapter_count(SID) == 3)
 
 func _check(n:String,ok:bool):
 	print(("[SERIES] PASS " if ok else "[SERIES] FAIL ")+n); if not ok: fails.append(n)
