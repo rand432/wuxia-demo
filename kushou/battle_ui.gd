@@ -346,7 +346,11 @@ var _series_kills_run := {}   # 时空裂缝：本局各系列击杀累计（局
 var _series_ultimates_run := {}
 var _series_eggs_run := {}
 var _series_defeat_pending := false
-var _series_trigs: Array = []   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
+var _series_trigs: Array = []
+var _proto_sg_parts: Array = []
+var _proto_hy_clone := false
+var _proto_hy_uses := 0
+var _proto_hy_last_wave := 0   # 系列卡触发器（every_sec / on_kill / every_wave / delayed）
 const PARTNER_CARD_ID := "ip_bk_hero2"
 const PARTNER_FOE_RANGE := 230.0
 var _partner_stage := 0
@@ -626,6 +630,9 @@ func _apply_portrait_margin(margin: float) -> void:
 	if is_instance_valid(_beat_video_overlay):
 		_beat_video_overlay.offset_top = -margin
 		_beat_video_overlay.offset_bottom = margin
+	if is_instance_valid(_result_layer):
+		_result_layer.offset_top = -margin
+		_result_layer.offset_bottom = margin
 	if is_instance_valid(_tut) and _tut.visible:
 		_tut.reposition()
 
@@ -3672,6 +3679,7 @@ func _process(_delta: float) -> void:
 		_tick_fly(_delta)
 		_tick_pulses(_delta)
 		return
+	_proto_tick()
 	_series_tick(_delta)
 	var lamp_radius := _aura_radius() if _aura_active() else 0.0
 	var lamp_radius_squared := lamp_radius * lamp_radius
@@ -4237,6 +4245,10 @@ func _build_result(win: bool, reveal_delay := 0.0) -> void:
 	view.z_index = 70  # 必须高于战斗飘字层(50)，否则“刺骨”等飘字会盖住结算标题
 	add_child(view)
 	_result_layer = view
+	if _battle_background != null:
+		var margin: float = _battle_background.portrait_margin
+		view.offset_top = -margin
+		view.offset_bottom = margin
 	view.set_save_blocked(_result_save_pending)
 	view.replay_pressed.connect(func() -> void: _leave_result(true))
 	view.home_pressed.connect(func() -> void: _leave_result(false))
@@ -4456,7 +4468,7 @@ func _maybe_level_button_tutorial() -> void:
 	var text := ""
 	match lv:
 		2:
-			if LevelState.chapter_run > 1 or LevelState.tutorial_was_done("l1_soft_draw"):
+			if LevelState.tutorial_was_done("l1_soft_draw"):
 				return
 			_soft_hint(_draw_tile, "花灵晶抽卡，凑齐同系卡可合成", "l2_draw")
 			return
@@ -7163,6 +7175,31 @@ func _choice_fx(kind: String) -> void:
 		"lv":
 			_spawn_pfx("holy/halo", hpos, 0.80, "heal", 1.2)
 
+func _proto_on_sg(id: String) -> void:
+	if id in _proto_sg_parts:
+		return
+	_proto_sg_parts.append(id)
+	var bonus := {"atk": 0.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0}
+	match id:
+		"ip_sg_c1": bonus["hp"] = 4.0
+		"ip_sg_c2": bonus["atk"] = 2.0
+		"ip_sg_c3": bonus["atk"] = 3.0
+	_apply_own(bonus)
+	_toast("援护 · " + str({"ip_sg_c1":"关羽","ip_sg_c2":"张飞","ip_sg_c3":"刘备"}.get(id, id)))
+	if _proto_sg_parts.size() == 3:
+		_apply_own({"atk": 6.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+		_toast("桃园结义 · 攻击 +6")
+
+func _proto_tick() -> void:
+	if _run_over or _core == null:
+		return
+	var w := int(_core.wave)
+	if _proto_hy_clone and w != _proto_hy_last_wave and _proto_hy_uses < 3:
+		_proto_hy_uses += 1
+		_apply_own({"atk": 2.0, "hp": 0.0, "def": 0.0, "gold_pct": 0.0, "crystal_pct": 0.0})
+		_toast("影分身 · 攻击 +2")
+	_proto_hy_last_wave = w
+
 func _add_card(id: String) -> void:
 	if _run_over:
 		return
@@ -7232,6 +7269,11 @@ func _add_card(id: String) -> void:
 	if str(c.get("series", "")).begins_with("ip_"):
 		_apply_series_own(c)
 		_series_register(c)
+		if id in ["ip_sg_c1", "ip_sg_c2", "ip_sg_c3"]:
+			_proto_on_sg(id)
+		elif id == "ip_hy_c1":
+			_proto_hy_clone = true
+			_toast("影分身 · 每新波追加一击")
 		_play_card_voice(id)
 		_maybe_play_hero_video(id)
 		if id == PARTNER_CARD_ID:
