@@ -64,6 +64,12 @@ func _run() -> void:
 		return
 	b.set_process(false)
 	b._core.set_process(false)
+	b._run_time = 1.0
+	b._tick_opening_hints()
+	if b._soft_hint_key != "l1_soft_draw" or b._soft_hint_label.get_parent() != b._draw_tile.get_parent():
+		_fail("L1 draw hint must appear next to the actionable draw button")
+		return
+	await _capture_hint("l1-draw-hint")
 	var attack_before := float(b._core.attr_final("atk"))
 	var crystal_before := int(b._crystal)
 	var draw_cost := int(b._draw_cost())
@@ -94,9 +100,10 @@ func _run() -> void:
 		return
 	b._add_wen(b._str_cost())
 	b._tick_opening_hints()
-	if not b._str_tile.visible or not LS.tutorial_was_done("l1_soft_str"):
+	if not b._str_tile.visible or not LS.tutorial_was_done("l1_soft_str") or b._soft_hint_key != "l1_soft_str":
 		_fail("L1 strengthening and its optional hint must unlock before wave clear when affordable")
 		return
+	await _capture_hint("l1-strength-hint")
 	b._wen = 2000
 	b._str_tile.pressed.emit()
 	if b._str_lv != 1 or b._tut.visible or b._tutorial_paused:
@@ -180,3 +187,11 @@ func _run() -> void:
 	_restore()
 	print("PASS: fresh profile, nonblocking hints, L9 settlement and normal chapter 2 series pool")
 	quit(0)
+
+func _capture_hint(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await create_timer(0.25).timeout
+	await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png("res://../" + name + ".png") != OK:
+		_fail("could not save " + name)

@@ -4403,6 +4403,7 @@ func _on_wave_clear(cleared_wave: int) -> void:
 
 var _soft_hints_shown := {}
 var _soft_hint_label: Label
+var _soft_hint_key := ""
 var _draw_hint_pending := false
 var _strength_hint_pending := false
 var _opening_growth_card := ""
@@ -4415,6 +4416,7 @@ func _hide_soft_hint() -> void:
 		_soft_hint_label.hide()
 		_soft_hint_label.queue_free()
 	_soft_hint_label = null
+	_soft_hint_key = ""
 
 func _soft_hint(target: Control, text: String, key: String) -> void:
 	if _run_over or target == null or not is_instance_valid(target) or not target.is_visible_in_tree():
@@ -4426,9 +4428,10 @@ func _soft_hint(target: Control, text: String, key: String) -> void:
 	_hide_soft_hint()
 	var lb := Label.new()
 	_soft_hint_label = lb
+	_soft_hint_key = key
 	lb.text = text
-	lb.size = Vector2(300, 46)
-	# 与入口同属底栏，长屏移动底栏时提示一起移动。
+	lb.size = Vector2(320, 46)
+	# 跟随入口的坐标系，底栏和战场侧边的提示各跟随对应入口。
 	lb.position = Vector2(clampf(target.position.x + (target.size.x - lb.size.x) * 0.5, 12.0, W - lb.size.x - 12.0),
 		target.position.y - lb.size.y - 8.0)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4437,16 +4440,23 @@ func _soft_hint(target: Control, text: String, key: String) -> void:
 	lb.add_theme_font_override("font", FONT)
 	lb.add_theme_font_size_override("font_size", 20)
 	lb.add_theme_color_override("font_color", Color(0.98, 0.95, 0.86))
-	lb.add_theme_color_override("font_outline_color", Color(0.10, 0.08, 0.06, 0.95))
-	lb.add_theme_constant_override("outline_size", 7)
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color(0.14, 0.10, 0.07, 0.96)
+	paper.border_color = GOLD
+	paper.set_border_width_all(1)
+	paper.set_corner_radius_all(9)
+	lb.add_theme_stylebox_override("normal", paper)
 	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb.z_index = 2
 	lb.modulate.a = 0.0
-	_lower_hud.add_child(lb)
+	target.get_parent().add_child(lb)
 	var tw := lb.create_tween()
 	tw.tween_property(lb, "modulate:a", 1.0, 0.18)
 	tw.tween_interval(3.6)
 	tw.tween_property(lb, "modulate:a", 0.0, 0.35)
-	tw.tween_callback(lb.queue_free)
+	tw.tween_callback(func() -> void:
+		if _soft_hint_label == lb:
+			_hide_soft_hint())
 
 func _tick_opening_hints() -> void:
 	if is_instance_valid(_soft_hint_label):
@@ -4619,7 +4629,7 @@ func _on_str_tile() -> void:
 	if _strength_hint_pending:
 		_strength_hint_pending = false
 		LevelState.mark_tutorial("l1_soft_str")
-	if _soft_hints_shown.has("l1_soft_str"):
+	if _soft_hint_key == "l1_soft_str":
 		_hide_soft_hint()
 	_dbg_wen_out += cost
 	if _coin_lb != null:

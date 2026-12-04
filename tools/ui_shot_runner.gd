@@ -204,18 +204,19 @@ func _ready() -> void:
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return
-	if action == "l1hint":
-		await _wait(1200)
-		await _capture(vp, out_path)
-		get_tree().quit(0)
-		return
-	if action == "l1drawhint":
-		await _wait(5500)
-		await _capture(vp, out_path)
-		get_tree().quit(0)
-		return
-	if action == "l1strhint":
-		await _wait(9000)
+	if action in ["l1hint", "l1drawhint", "l1strhint"]:
+		var key := "l1_soft_str" if action == "l1strhint" else "l1_soft_draw"
+		var deadline := Time.get_ticks_msec() + 18000
+		while Time.get_ticks_msec() < deadline:
+			var label: Label = node._soft_hint_label
+			if node._soft_hint_key == key and is_instance_valid(label) and label.modulate.a >= 0.95:
+				break
+			await get_tree().process_frame
+		if Time.get_ticks_msec() >= deadline:
+			push_error("未捕获到指定首关提示：" + key)
+			get_tree().quit(1)
+			return
+		await RenderingServer.frame_post_draw
 		await _capture(vp, out_path)
 		get_tree().quit(0)
 		return
