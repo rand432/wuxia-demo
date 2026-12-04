@@ -4,6 +4,8 @@ extends SceneTree
 const Battle := preload("res://kushou/battle_ui.tscn")
 const LS := preload("res://shared/level_state.gd")
 const GS := preload("res://shared/game_state.gd")
+const ChapterLevels := preload("res://shared/chapter_levels.gd")
+const ResultView := preload("res://kushou/result_view.gd")
 
 
 var _save_backup := {}
@@ -94,6 +96,16 @@ func _run() -> void:
 	if not wen_ok:
 		_fail("wen row missing")
 		return
-	print("PASS: result panel layout + carry row")
+	var chapter_view := ResultView.new()
+	b.add_child(chapter_view)
+	chapter_view.present({"win": true, "chapter_rewards": ChapterLevels.clear_rewards(2, 10),
+		"continue_caption": "下一章"})
+	await process_frame
+	var reward := chapter_view._chapter_reward_label
+	for button in chapter_view.find_children("*", "Button", true, false):
+		if reward.position.y + reward.size.y >= button.position.y:
+			_fail("chapter reward overlaps the %s button" % button.text)
+			return
+	print("PASS: result panel layout, carry row, and chapter rewards above actions")
 	_restore_saves()
 	quit(0)

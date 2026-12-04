@@ -4,7 +4,7 @@ extends Control
 #
 #   · 自带：结局 CG、遮罩、纸框、标题、结算数据、操作按钮和入场动画
 #   · 不碰存档 / 首通 / 场景切换：按钮只发信号，去留由战斗层决定
-#   · 布局与文案沿用拆分前的数值（540×480 框、行距 37、按钮 380 等）
+#   · 540×480 纸框内保留战报、奖励与操作区
 # ============================================================
 signal replay_pressed
 signal home_pressed
@@ -12,6 +12,7 @@ signal continue_pressed
 
 const UI := preload("res://shared/ui_kit.gd")
 const Aud := preload("res://shared/audio.gd")
+const TITLE_FONT := preload("res://fonts/ink.ttf")
 
 const INK := Color(0.13, 0.12, 0.11)
 const DIM := Color(0.42, 0.38, 0.32)
@@ -67,6 +68,12 @@ func present(p: Dictionary) -> void:
 	add_child(dim)
 	var holder := Control.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var body_font := SystemFont.new()
+	body_font.font_names = ["Noto Sans CJK SC", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC"]
+	body_font.fallbacks = [ThemeDB.fallback_font, TITLE_FONT]
+	var text_theme := Theme.new()
+	text_theme.default_font = body_font
+	holder.theme = text_theme
 	add_child(holder)
 	holder.set_anchors_preset(Control.PRESET_CENTER)
 	holder.offset_left = -270.0
@@ -94,7 +101,7 @@ func present(p: Dictionary) -> void:
 		# 内容区压一层纸色，压住框内花边，保证文字清楚
 		var content_bg := ColorRect.new()
 		content_bg.position = Vector2(48, 112)
-		content_bg.size = Vector2(444, 232)
+		content_bg.size = Vector2(444, 202)
 		content_bg.color = Color(0.972, 0.948, 0.896, 0.90)
 		content_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(content_bg)
@@ -106,8 +113,9 @@ func present(p: Dictionary) -> void:
 		holder.add_child(title_bg)
 	if has_art:
 		UI.deco(holder, "divider", Rect2(140, 112, 260, 8), 0.9)
-	_lbl("通　关" if win else "命　尽", Vector2(0, 66), Vector2(540, 58), 42,
+	var title := _lbl("通　关" if win else "命　尽", Vector2(0, 66), Vector2(540, 58), 42,
 		Color(0.62, 0.44, 0.12) if win else Color(0.62, 0.20, 0.14), holder, HORIZONTAL_ALIGNMENT_CENTER)
+	title.add_theme_font_override("font", TITLE_FONT)
 	var secs_total := int(float(p.get("run_time", 0.0)))
 	var mins := secs_total / 60
 	var secs := secs_total % 60
@@ -120,15 +128,13 @@ func present(p: Dictionary) -> void:
 		["羁绊", "%d 条（已成 %d）" % [total_bonds, int(p.get("bonds_done", 0))]],
 		["存活", "%d 分 %02d 秒" % [mins, secs]],
 	]
-	# 六行必须落在底图内容区 y 112–344 内：起点 120、步进 37，
-	# 末行底边 335；原来的 126/40 会顶到 356，把"羁绊/存活"压到边框花纹上。
-	var y := 120.0
+	var y := 118.0
 	for r in rows:
-		_lbl(str(r[0]), Vector2(56, y), Vector2(150, 30), 20, DIM, holder)
-		_lbl(str(r[1]), Vector2(210, y), Vector2(276, 30), 22, INK, holder, HORIZONTAL_ALIGNMENT_RIGHT)
-		y += 37.0
-	_save_notice = _lbl("保存未完成 · 可再次点击下方按钮重试", Vector2(48, 346), Vector2(444, 30),
-		19, Color(0.62, 0.20, 0.14), holder, HORIZONTAL_ALIGNMENT_CENTER)
+		_lbl(str(r[0]), Vector2(60, y), Vector2(150, 31), 22, DIM, holder)
+		_lbl(str(r[1]), Vector2(210, y), Vector2(270, 31), 24, INK, holder, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 32.0
+	_save_notice = _lbl("保存失败 · 点下方按钮重试", Vector2(48, 328), Vector2(444, 48),
+		22, Color(0.62, 0.20, 0.14), holder, HORIZONTAL_ALIGNMENT_CENTER)
 	var notice_paper := StyleBoxFlat.new()
 	notice_paper.bg_color = Color(0.972, 0.948, 0.896, 0.97)
 	notice_paper.set_corner_radius_all(5)
@@ -138,23 +144,23 @@ func present(p: Dictionary) -> void:
 	if not rewards.is_empty():
 		_chapter_reward_label = _lbl("主角碎片 +%d　锻造石 +%d\n奇物碎片 +%d　银两 +%d" %
 			[rewards["shards"], rewards["forge_mat"], rewards["curio_shards"], rewards["silver"]],
-			Vector2(48, 334), Vector2(444, 44), 18, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
-		_chapter_reward_label.add_theme_constant_override("line_spacing", 0)
+			Vector2(48, 319), Vector2(444, 62), 21, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
+		_chapter_reward_label.add_theme_constant_override("line_spacing", -2)
 		_chapter_reward_label.add_theme_stylebox_override("normal", notice_paper)
 		_chapter_reward_label.visible = not _save_blocked
 	elif not str(p.get("series_unlock", "")).is_empty():
-		_chapter_reward_label = _lbl(str(p["series_unlock"]), Vector2(48, 346), Vector2(444, 30),
-			19, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
+		_chapter_reward_label = _lbl(str(p["series_unlock"]), Vector2(48, 328), Vector2(444, 48),
+			21, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
 		_chapter_reward_label.add_theme_stylebox_override("normal", notice_paper)
 		_chapter_reward_label.visible = not _save_blocked
 	var next_caption := str(p.get("continue_caption", ""))
 	if next_caption.is_empty():
-		_btn("再来一局", Rect2(30, 380, 210, 64), 24, Color(0.86, 0.66, 0.24), INK, replay_pressed.emit, holder)
-		_btn("回主界面", Rect2(300, 380, 210, 64), 24, Color(0.93, 0.89, 0.80), INK, home_pressed.emit, holder)
+		_btn("再来一局", Rect2(30, 390, 210, 64), 24, Color(0.86, 0.66, 0.24), INK, replay_pressed.emit, holder)
+		_btn("回主界面", Rect2(300, 390, 210, 64), 24, Color(0.93, 0.89, 0.80), INK, home_pressed.emit, holder)
 	else:
-		_btn(next_caption, Rect2(30, 380, 152, 64), 24, Color(0.86, 0.66, 0.24), INK, continue_pressed.emit, holder)
-		_btn("再来一局", Rect2(194, 380, 152, 64), 22, Color(0.93, 0.89, 0.80), INK, replay_pressed.emit, holder)
-		_btn("回主界面", Rect2(358, 380, 152, 64), 22, Color(0.93, 0.89, 0.80), INK, home_pressed.emit, holder)
+		_btn(next_caption, Rect2(30, 390, 152, 64), 24, Color(0.86, 0.66, 0.24), INK, continue_pressed.emit, holder)
+		_btn("再来一局", Rect2(194, 390, 152, 64), 22, Color(0.93, 0.89, 0.80), INK, replay_pressed.emit, holder)
+		_btn("回主界面", Rect2(358, 390, 152, 64), 22, Color(0.93, 0.89, 0.80), INK, home_pressed.emit, holder)
 	UI.Motion.pop(holder, false, 0.0)
 	UI.Motion.breathe(holder)
 	if on_presented.is_valid():

@@ -48,6 +48,13 @@ func _run() -> void:
 	battle._curio_cd = 10.0
 	battle._curio_tick_yuhu(0.0)
 	assert(battle._curio_uses == 3)
+	battle._show_curio_detail()
+	var cooldown_visible := false
+	for label in battle._curio_detail.find_children("*", "Label", true, false):
+		if label.text.begins_with("45 秒"):
+			cooldown_visible = true
+	assert(cooldown_visible, "level-four jade flask must show its 45-second cooldown")
+	battle._close_curio_detail(battle._curio_detail)
 	# 血葫芦：总延时四秒，计时流逝不补回延时额度。
 	battle._curio_id = "xuehulu"
 	battle._curio_lv = 3

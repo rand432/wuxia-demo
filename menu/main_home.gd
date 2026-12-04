@@ -130,7 +130,7 @@ func _open_chapters() -> void:
 		var n := int(ch.get("levels", 10))
 		var openable := CP.chapter_unlocked(i + 1)
 		var done := CP.cleared_count(i + 1)
-		var state := "可进入" if i == 0 else ("已通 %d/10" % done if openable else "待开放")
+		var state := "可进入" if i == 0 else ("已通 %d/%d" % [done, n] if openable else "待开放")
 		UI.label(_chapter_pop, "第 %d 章　%s" % [i + 1, str(ch.get("name", ""))],
 			Vector2(76, y), Vector2(300, 28), 19, P.INK if i == 0 else P.DIM)
 		UI.label(_chapter_pop, "%d 关（%d–%d）　%s" % [n, first, first + n - 1, state],
@@ -327,7 +327,8 @@ func _on_dock(key: String) -> void:
 
 func _refresh() -> void:
 	LevelState.ensure_loaded()
-	var n := clampi(LevelState.max_unlocked, 1, LevelState.LEVELS.size())
+	var total := LevelState.LEVELS.size()
+	var n := clampi(LevelState.max_unlocked, 1, total)
 	_stage = clampi(_stage, 0, n - 1)
 	LevelState.current_level = _stage + 1
 	var cfg: Dictionary = LevelState.config(_stage + 1)
@@ -337,7 +338,7 @@ func _refresh() -> void:
 		_art_rect.texture = STAGE_ART[clampi(_stage, 0, STAGE_ART.size() - 1)]
 	if _info_vals.size() == 2:
 		(_info_vals[0] as Label).text = "第 %d 关" % (_stage + 1)
-		(_info_vals[1] as Label).text = "已解锁 %d/10" % n
+		(_info_vals[1] as Label).text = "已解锁 %d/%d" % [n, total]
 
 # ---------------- 设置 ----------------
 func _open_settings() -> void:

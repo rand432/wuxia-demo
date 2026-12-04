@@ -26,6 +26,10 @@ func _run() -> void:
 	root.add_child(battle)
 	battle.set_process(false)
 	battle._core.set_process(false)
+	assert(battle._draw_layer == null)
+	battle._draw_free = 1
+	battle._build_draw()
+	assert(battle._draw_refresh_btn.text.contains("免费 1 次"), "first draw must show an existing free refresh")
 	battle._curio_id = "wanyingfu"
 	for lv in range(1, 6):
 		battle._curio_lv = lv

@@ -66,11 +66,11 @@ func present(info: Dictionary, curio_id: String, level: int, uses: int, frame: T
 	_lbl(str(info.get("name", "")), Vector2(0, 176), Vector2(480, 40), 30, INK, holder, HORIZONTAL_ALIGNMENT_CENTER)
 	_panel(Rect2(148, 220, 184, 26), Color(0.62, 0.44, 0.12, 0.92), 5, Color(0.62, 0.44, 0.12), 0, holder)
 	_lbl("奇物 · Lv %d" % level, Vector2(148, 222), Vector2(184, 22), 14, Color(0.99, 0.95, 0.87), holder, HORIZONTAL_ALIGNMENT_CENTER)
-	var cdv := float(info.get("cd", 0.0))
+	var cdv := CurioData.cooldown(curio_id, level)
 	var rows := [
 		["当前", CurioData.level_text(curio_id, level)],
 		["触发", str(info.get("trig", ""))],
-		["冷却", ("%d 秒（自动使用，不用操作）" % int(cdv)) if cdv > 0.0 else "被动 · 常驻"],
+		["冷却", ("%d 秒（自动使用）" % int(cdv)) if cdv > 0.0 else "被动"],
 		["本局", "已触发 %d 次" % uses],
 	]
 	var y := 262.0

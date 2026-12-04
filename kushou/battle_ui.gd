@@ -1771,7 +1771,7 @@ func _build_curio() -> void:
 	_curio_sq.equipped = not info.is_empty()
 	_curio_sq.label = "玉壶" if _curio_id == "yuhu" else (_curio_sq.glyph + " · 奇物" if not info.is_empty() else "未携带")
 	_curio_sq.tooltip_text = str(info.get("name", "未携带奇物"))
-	_curio_sq.cd_max = maxf(1.0, float(info.get("cd", 1.0)))
+	_curio_sq.cd_max = maxf(1.0, CurioData.cooldown(_curio_id, _curio_lv))
 	_curio_sq.pressed.connect(_show_curio_detail)
 	add_child(_curio_sq)
 	_curio_apply_static()
@@ -1844,7 +1844,7 @@ func _curio_use(extra := false) -> void:
 	var h: Dictionary = _core.hero
 	var mx := float(h.get("hp_max", 1.0))
 	var pct := 0.30 if _curio_lv >= 2 else 0.25
-	var cd := 45.0 if _curio_lv >= 4 else 60.0
+	var cd := CurioData.cooldown("yuhu", _curio_lv)
 	var hp_add := mx * pct
 	_core.heal_hero(hp_add)
 	var mp_add := _mp_max * pct
@@ -2767,6 +2767,7 @@ func _build_draw() -> void:
 	_draw_layer = view
 	_draw_cards = view.cards
 	_draw_refresh_btn = view.refresh_btn
+	_refresh_draw_btn()
 
 func _warm_initial_draw_art() -> void:
 	# 只预热开局能抽到的卡，避免给家传、炫卡或未解锁卡占内存。

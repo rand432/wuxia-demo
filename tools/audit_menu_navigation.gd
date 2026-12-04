@@ -69,6 +69,7 @@ func _run() -> void:
 	probe._process(1.0)
 	assert(probe.requests == 3 and not probe.is_inside_tree())
 	var home = await _scene("res://menu/main_home.tscn")
+	assert(home._info_vals[1].text == "已解锁 9/9", "the teaching route has nine stages")
 	assert(UI.navigate(home, "res://missing_navigation_audit.tscn") == ERR_FILE_NOT_FOUND)
 	assert(UI.navigate_packed(home, null) == ERR_INVALID_PARAMETER and UI.navigation_available(home))
 	var stage: int = LS.current_level
@@ -131,6 +132,12 @@ func _run() -> void:
 	partner._on_dock("start")
 	var curio = await _scene("res://menu/curio_home.tscn")
 	var equipped: String = GS.curio_id
+	var initial_curio: String = curio._cards[1].curio_id
+	curio._on_card(2)
+	assert(curio._cards[1].curio_id != initial_curio)
+	for card in curio._cards:
+		assert(card._tex != null and card._tex.resource_path == "res://assets/gen/icons/curio_%s.png" % card.curio_id,
+			"carousel artwork must follow the selected item")
 	curio._on_dock("start")
 	curio._on_equip()
 	assert(GS.curio_id == equipped)

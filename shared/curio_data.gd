@@ -82,6 +82,11 @@ static func get_curio(id: String) -> Dictionary:
 static func order() -> Array:
 	return ORDER
 
+static func cooldown(id: String, lv: int) -> float:
+	if id == "yuhu" and lv >= 4:
+		return 45.0
+	return float(get_curio(id).get("cd", 0.0))
+
 static func level_text(id: String, lv: int) -> String:
 	var c := get_curio(id)
 	if c.is_empty():
